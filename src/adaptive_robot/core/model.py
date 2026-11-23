@@ -15,12 +15,16 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from ..config import ModelConfig, TrainConfig
 from .ltc import LTCCache, LTCLayer
+
+if TYPE_CHECKING:  # no runtime import: keeps the legacy predict path dependency-free
+    from ..sim.adaptive import OnlineTerrainAdapter
+    from ..sim.protocol import TerrainCondition
 
 
 @dataclass
@@ -82,11 +86,29 @@ class NumpyLTCNet:
             return out
         return out, (cache, z1, a1, z2, a2, h)
 
-    def predict(self, x: np.ndarray) -> np.ndarray:
+    def predict(
+        self,
+        x: np.ndarray,
+        condition: Optional["TerrainCondition"] = None,
+        adapter: Optional["OnlineTerrainAdapter"] = None,
+    ) -> np.ndarray:
+        """Continuous network output, optionally biased by a terrain adapter.
+
+        When BOTH ``condition`` and ``adapter`` are supplied, the adapter's
+        ``bias(condition)`` is added to the continuous network output BEFORE any
+        downstream command mapping (the mapper lives in ``sim.controller``).
+        If either argument is ``None`` the legacy path runs verbatim, so the
+        returned array is bit-identical to the pre-adapter implementation.
+        Adapter state is never stored on the model, so save/load is unchanged.
+        """
+
         x = np.asarray(x, dtype=float)
         if x.ndim == 2:
             x = x[None, ...]
-        return self._forward_batch(x)
+        out = self._forward_batch(x)
+        if condition is not None and adapter is not None:
+            out = out + float(adapter.bias(condition))
+        return out
 
     # ---------------------------------------------------------------- backward
     def _loss_grads(self, x: np.ndarray, y: np.ndarray):

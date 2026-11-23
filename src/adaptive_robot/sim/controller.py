@@ -2,13 +2,26 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
-from typing import Tuple
+from typing import TYPE_CHECKING, Tuple
 
 import numpy as np
 
 from ..config import SimConfig
 from ..deploy.command_mapper import CommandMapper
+
+if TYPE_CHECKING:  # annotations are lazy; no runtime import / cycle risk
+    from .adaptive import OnlineTerrainAdapter
+    from .protocol import TerrainCondition
+
+
+# D-021 terrain conditioning. The adapter returns a POSITIVE slow-down demand
+# in [0, max_bias]. Higher y from NumpyLTCNet means higher RPM, so the demand
+# must be applied with an explicit NEGATIVE sign to speed_scale, never added to
+# y_pred or to wheel RPM. The gain is < 1 so speed stays non-negative.
+_ADAPTIVE_SLOWDOWN_GAIN = 0.8
+_ADAPTIVE_STEERING_SOFTENING = 0.5
 
 
 @dataclass(frozen=True)
@@ -42,7 +55,20 @@ class DriveController:
         front_min: float = float("inf"),
         left_min: float = float("inf"),
         right_min: float = float("inf"),
+        condition: "TerrainCondition | None" = None,
+        adapter: "OnlineTerrainAdapter | None" = None,
     ) -> WheelCommands:
+        """Compute wheel commands, optionally conditioned on real terrain.
+
+        ``condition`` and ``adapter`` are additive optional inputs (D-021).
+        Every legacy call omits them and takes the exact same code path as
+        before: the terrain-condition branch below is entered only when BOTH
+        arguments are supplied. When they are, the adapter is updated from the
+        real self-supervised terrain target and its POSITIVE bias is used as a
+        slow-down demand with an explicit negative sign on ``speed_scale``. It
+        is deliberately NOT added to ``y_pred`` or to wheel RPM, where a
+        positive bias would wrongly SPEED UP the rover on risky ground.
+        """
         cfg = self.config
         command = self.mapper.map(y_pred)
         steering_model = self.mapper.steering(y_pred) if adaptive else 0.0
@@ -74,6 +100,22 @@ class DriveController:
                 avoid = float(np.clip(0.25 * strength * urgency * open_side, -0.25, 0.25))
                 speed_scale = float(np.clip(0.4 + 0.6 * front_min / safe, 0.3, 1.0))
                 correction = float(np.clip(correction + avoid, -0.7, 0.7))
+
+        # ---- Adaptive terrain conditioning (D-021) ------------------------
+        # Inert for every legacy call: both arguments must be supplied. The
+        # adapter consumes the REAL terrain condition and its self-supervised
+        # target (innovation = target - bias), so speed_bias_target is exercised
+        # in production rather than duplicated here. The returned bias is a
+        # POSITIVE slow-down demand; the explicit negative sign below makes
+        # higher terrain risk REDUCE commanded speed, never increase it.
+        if condition is not None and adapter is not None:
+            raw_demand = float(adapter.update_from_target(condition))
+            demand = float(np.clip(raw_demand, 0.0, adapter.max_bias)) if math.isfinite(raw_demand) else 0.0
+            reduction = float(np.clip(_ADAPTIVE_SLOWDOWN_GAIN * demand, 0.0, 1.0))
+            speed_scale *= (1.0 - reduction)  # NEGATIVE sign: risk slows down
+            # Risky ground also warrants gentler steering. Softening shrinks
+            # |correction| only; it cannot raise commanded speed.
+            correction = float(correction * (1.0 - _ADAPTIVE_STEERING_SOFTENING * reduction))
 
         # Balance mode on rough ground: LQR-style state feedback (paper eq. 11).
         k_theta, k_theta_dot, k_x, k_v = cfg.balance_gain

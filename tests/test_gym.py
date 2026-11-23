@@ -20,7 +20,7 @@ from adaptive_robot.sim.world import Pose
 _EXPECTED_INFO_KEYS = {
     "energy_j", "step_energy_j", "slope", "roll", "pitch", "tilt",
     "collisions", "tipped", "terrain_sample_failed", "steps",
-    "goal_distance", "reached_goal", "command", "condition",
+    "goal_distance", "reached_goal", "command", "condition", "adapter_bias",
 }
 
 _FORBIDDEN_KEY_TOKENS = (

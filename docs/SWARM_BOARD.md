@@ -49,4 +49,28 @@ D-013 echo owns `sim/gym.py`, `tests/test_terrain.py`, `tests/test_terrain_id.py
 `gate_d013b`: pytest 46 passed (9 legacy + 6 terrain-path + 31 new gym/terrain/identifier tests), simulate comparison_pass=true, verify 9/9 PASS. Both RED fixes were test-only and preserved assertion strength. Critic re-audit running; D-013 not GATED yet.
 
 **[16 | 2026-11-23] GATE → wave 1 complete — mother (D-013 GATED)**
-D-013 CRITIC PASS with non-blocking advisories. TerrainGym really drives the terrain path, unknown-terrain contract is structurally enforced, carried-forward tests are meaningful, reward documented, legacy runner unaffected. All Wave 1 Ds GATED and committed; Wave 2 (online-adaptive LTC + SHMS) to be defined and dispatched next.
+D-013 CRITIC PASS with non-blocking advisories. TerrainGym really drives the terrain path, unknown-terrain contract is structurally enforced, carried-forward tests are meaningful, reward documented, legacy runner unaffected. All Wave 1 Ds GATED and committed as `a7736fb`.
+
+**[17 | 2026-11-23] REPORT → user — mother (Wave 2 dispatched)**
+D-020 (bounded online RLS terrain adapter + optional `NumpyLTCNet` conditioning) and D-022 (SHMS search over adapter/conditioning variants) dispatched in parallel with disjoint files. D-021 (wire the adapter bias into DriveController and TerrainGym) remains blocked until D-020 is GATED. This is the stage where `TerrainCondition` stops being telemetry-only and actually changes commands.
+
+**[18 | 2026-11-23] GATE → D-020 — mother (VERIFY RED)**
+`gate_d020`: 1 failed / 58 passed (D-022's tests were already in the tree and passed). Failure is a D-020 test bug: `test_adaptive.py:81` captures `initial_theta` AFTER three updates then expects `reset()` to restore that learned non-zero state; `reset()` correctly restores the zero constructor state. Remediation dispatched (test-only). D-022 gate intentionally deferred until the tree is green so its result is not polluted by another D's red test.
+
+**[19 | 2026-11-23] GATE → D-020 — mother (remediation VERIFY GREEN, CRITIC PASS)**
+`gate_d020b`: pytest 59 passed, simulate comparison_pass=true, verify 9/9 PASS. Test fix pins the true initial state (theta=0, P=I/ridge) before updates and keeps all determinism/reset assertions. Critic PASS with mandatory D-021 advisory: adapter bias is a POSITIVE slow-down demand but `predict` adds it to y (higher = faster/right), so D-021 must apply an explicit negative sign and test that risky terrain reduces RPM. D-020 GATED.
+
+**[20 | 2026-11-23] GATE → D-022 — mother (VERIFY GREEN, no regression)**
+`gate_d022` completed GREEN: 59 tests in ~40 s, simulate comparison_pass=true, verify 9/9 PASS. The earlier delay was shell-host slowness, not an SHMS performance regression. Critic audit running.
+
+**[21 | 2026-11-23] REPORT → user — mother (D-021 dispatched)**
+D-020 GATED (Critic PASS). D-021 authorized and dispatched to wire the adapter into DriveController and TerrainGym. Mandatory from the D-020 Critic: adapter bias is a positive slow-down demand that must be applied with an explicit NEGATIVE sign, with a test proving risky terrain reduces wheel RPM; `speed_bias_target` must be used in production.
+
+**[22 | 2026-11-23] CRITIC → D-022 — mother (FAIL, remediation dispatched)**
+D-022 FAILED: (1) BLOCKER — `_ReferenceRLSAdapter` is 7-dim with intercept and regresses toward a raw residual while the real adapter is 6-dim and expects innovation `target - bias`; the "equivalent pure-NumPy RLS" claim is false and the routed semantics reconciliation was ignored. (2) MAJOR — non-degeneracy proven only for the fallback, not the default auto path. (3) MINOR — categorical-key footgun and unexported helpers. Exact findings dispatched to the D-022 echo with ownership of `optim/__init__.py` added. D-021 continues in parallel on disjoint files.
+
+**[23 | 2026-11-23] GATE → D-021 — mother (GATED)**
+`gate_d021`: 73 tests passed, simulate comparison_pass=true, verify 9/9 PASS. CRITIC PASS: sign hazard closed (both wheels slow under risky terrain, non-tautological test), `speed_bias_target` used in the real gym->controller->adapter chain, legacy golden RPM numerics and RNG streams unchanged, unknown-terrain contract intact with scalar `adapter_bias`. Terrain condition now genuinely changes commands.
+
+**[24 | 2026-11-23] GATE → wave 2 complete — mother (D-022 GATED)**
+`gate_d022b`: 73 tests passed, simulate comparison_pass=true, verify 9/9 PASS. Fresh CRITIC PASS: fallback is now an exact 6-dim/no-intercept innovation-based mirror of the real adapter (parity 1e-10), auto-path non-degeneracy proven, categorical keys auto-inferred, legacy space/RNG and paper-target results untouched. All Wave 2 Ds GATED; mother committing the cluster. Next: Wave 3 baselines + benchmark runner.

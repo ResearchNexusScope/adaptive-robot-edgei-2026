@@ -57,8 +57,31 @@ the hidden TerrainField; `gym.__init__` `model` parameter contract is undocument
 
 | D-ID | Expectation | Status |
 | --- | --- | --- |
-| D-020 | LTC conditioning input + bounded online RLS terrain adapter | PENDING |
-| D-021 | SHMS search extended over conditioning variants | PENDING |
+| D-020 | Bounded online RLS terrain adapter that consumes `TerrainCondition.as_vector()` and produces a control bias from a self-supervised terrain-safe target; `NumpyLTCNet` accepts an optional adapter without changing the legacy 8-feature predict path; deterministic, bounded, resettable, with runtime tests showing adaptation beats no adaptation. | `src/adaptive_robot/sim/adaptive.py` (new), `src/adaptive_robot/core/model.py`, `tests/test_adaptive.py` (new) | GATED (remediation VERIFY `gate_d020b` GREEN, 59 tests; CRITIC PASS) |
+
+**D-020 Critic advisories (mandatory for D-021):** the adapter emits a POSITIVE slow-down demand
+(up to `max_bias`), but `predict` adds its bias to `y_pred` where higher y means higher RPM / a
+`right` command. D-021 MUST apply an explicit negative sign or scaled safety factor and add a test
+proving risky terrain REDUCES commanded RPM. Also: D-021 must call `update_from_target` (or feed
+`innovation = target - bias`) so `speed_bias_target` is used in production; add a covariance/theta
+stress test if convenient. Out-of-scope note routed to D-022: `optim/shms.py` passes a raw residual
+to `adapter.update`, which expects an innovation — reconcile semantics.
+| D-021 | Wire the adapter's terrain-condition bias into `DriveController` and `TerrainGym` so `TerrainCondition` actually changes commands; legacy no-condition path unchanged; runtime tests prove the command differs and stays bounded. | `src/adaptive_robot/sim/controller.py`, `src/adaptive_robot/sim/gym.py`, `tests/test_controller_adaptive.py` (new), `tests/test_gym.py` (info-key whitelist) | GATED (VERIFY `gate_d021` GREEN, 73 tests; CRITIC PASS) |
+
+**D-021 Critic NITs (optional):** stale docstring at `robot.py:74-76` still says the controller does
+not consume TerrainCondition (D-012-owned file, not in D-021 scope); the both-wheel RPM reduction
+is guaranteed in risky regimes but not mathematically absolute at near-zero risk with maximum
+steering correction.
+
+**D-021 additional advisory (from D-022 Critic):** SHMS adapter hyperparameters are SURROGATE-tuned
+only and must be re-evaluated with the real innovation signal (`target - bias`) and the mandatory
+negative slow-down sign before being treated as production-validated.
+
+**D-020 raw-residual note RESOLVED (2026-11-23):** the earlier `optim/shms.py` "passes a raw residual
+to adapter.update" concern is closed by D-022's single `_run_episode()` driver, which computes
+`innovation = residual - bias` for both the real and fallback adapters. The fallback is now an exact
+6-dim/no-intercept mirror of `OnlineTerrainAdapter` with a parity test at 1e-10.
+| D-022 | Extend SHMS to search adapter/conditioning variants (e.g. forgetting factor, regularisation, conditioning on/off) while preserving the legacy search space and determinism; tests cover reproducibility and non-degenerate selection. | `src/adaptive_robot/optim/shms.py`, `tests/test_shms.py`, `src/adaptive_robot/optim/__init__.py` | GATED (remediation VERIFY `gate_d022b` GREEN, 73 tests; fresh CRITIC PASS) |
 | D-030 | Baseline suite: A*/pure pursuit, DWA, MPC/TEB-style, Nav2-style costmap, TERP-style, PPO/DQN, static LTC, oracle | PENDING |
 | D-031 | Benchmark runner: paired seeds, per-terrain-family reports, CIs and paired tests | PENDING |
 | D-040 | Experiment configs, figures, ablation tables, docs | PENDING |

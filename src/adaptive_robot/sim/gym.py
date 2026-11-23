@@ -27,9 +27,12 @@ Observation layout (flat float vector, length 19)
     [17]    terminated flag (0 or 1)
     [18]    truncated flag (0 or 1)
 
-The TerrainCondition is only *carried* in the observation and info. It is NOT
-fed into the LTC controller here. Conditioning the controller is a later D-ID
-(D-020); controller.compute() has no condition parameter.
+The TerrainCondition is carried in the observation and info AND fed into the
+controller (D-021). The gym holds one bounded OnlineTerrainAdapter per episode;
+on every control step the current condition and that adapter are injected into
+DriveController.compute via the action-controller wrapper. The adapter's
+positive slow-down demand is applied there with a negative sign to speed, so
+riskier terrain lowers commanded wheel RPM. The observation layout is unchanged.
 
 Reward formula (per control step)
 ---------------------------------
@@ -64,6 +67,7 @@ import numpy as np
 from ..config import ModelConfig, SimConfig, with_overrides
 from ..core.model import NumpyLTCNet
 from ..deploy.command_mapper import CommandMapper
+from .adaptive import OnlineTerrainAdapter
 from .controller import DriveController, WheelCommands
 from .planner import plan_path
 from .protocol import TerrainCondition
@@ -99,13 +103,31 @@ class _ActionController:
     same kinematics Beetlebot applies when turning wheel RPMs into motion.
     """
 
-    def __init__(self, config: SimConfig, delegate: DriveController) -> None:
+    def __init__(
+        self,
+        config: SimConfig,
+        delegate: DriveController,
+        condition_provider: Optional[Any] = None,
+    ) -> None:
         self.config = config
         self.delegate = delegate
         self.action: Optional[Action] = None
+        # D-021: the gym supplies the current terrain condition through a
+        # provider read at compute time (the identifier is updated inside
+        # Beetlebot.step just before compute is called), plus one adapter per
+        # episode. Both are injected only when the real delegate is used.
+        self.condition_provider = condition_provider
+        self.adapter: Optional[OnlineTerrainAdapter] = None
 
     def compute(self, **kwargs: Any) -> WheelCommands:
         if self.action is None:
+            condition = (
+                self.condition_provider() if self.condition_provider is not None else None
+            )
+            if condition is not None and self.adapter is not None:
+                kwargs = dict(kwargs)
+                kwargs["condition"] = condition
+                kwargs["adapter"] = self.adapter
             return self.delegate.compute(**kwargs)
 
         speed, steering = self.action
@@ -166,6 +188,8 @@ class TerrainGym:
         self._action_controller: Optional[_ActionController] = None
         self._initial_reading: Any = None
         self._cfg: SimConfig = config
+        # One bounded online adapter per episode (created/reset in reset()).
+        self._adapter: Optional[OnlineTerrainAdapter] = None
 
         # Private components. None of these are exposed through obs/info.
         self._world: Any = None
@@ -239,8 +263,18 @@ class TerrainGym:
 
         self._bot = Beetlebot.spawn(self._world, cfg)
         self._sensors = SensorSuite(cfg)
+        # Fresh adapter each episode: no cross-episode state, fully deterministic
+        # for a fixed seed, and exactly one adapter is active per episode.
+        self._adapter = OnlineTerrainAdapter(cfg)
         controller = DriveController(cfg, CommandMapper(cfg.alpha, cfg.beta))
-        self._action_controller = _ActionController(cfg, controller)
+        self._action_controller = _ActionController(
+            cfg,
+            controller,
+            condition_provider=lambda: (
+                self.terrain_id.condition if self.terrain_id is not None else None
+            ),
+        )
+        self._action_controller.adapter = self._adapter
         self.terrain_id = TerrainIdentifier(cfg)
         self.slam = SLAMMapper(cfg)
 
@@ -296,6 +330,10 @@ class TerrainGym:
             assert self._action_controller is not None
             self._action_controller.action = None
 
+        # Beetlebot.step updates terrain_id from the current observation and
+        # then calls controller.compute. The action controller reads that fresh
+        # condition through its provider and injects it with this episode's
+        # adapter, so TerrainCondition actually changes the wheel commands.
         record = self._bot.step(
             self._world,
             self._path,
@@ -307,6 +345,13 @@ class TerrainGym:
             terrain=self._terrain,
             terrain_id=self.terrain_id,
         )
+
+        if action is not None:
+            # A manual override bypasses DriveController, so advance this
+            # episode's adapter here to keep its bias current in info. On the
+            # default LTC path DriveController.compute already did the update.
+            if self.terrain_id is not None and self._adapter is not None:
+                self._adapter.update_from_target(self.terrain_id.condition)
 
         # SLAM runs at half the control rate, with every second LiDAR ray,
         # exactly as in runner.SimulationRunner._run_one.
@@ -428,6 +473,10 @@ class TerrainGym:
             "reached_goal": bool(self._bot.reached_goal),
             "command": str(record.get("command", "hold")),
             "condition": asdict(condition) if condition is not None else {},
+            # D-021: current (post-update) slow-down demand as a bounded scalar.
+            "adapter_bias": self._adapter.bias(condition) if (
+                self._adapter is not None and condition is not None
+            ) else 0.0,
         }
         return info
 
