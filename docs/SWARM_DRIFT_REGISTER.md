@@ -110,7 +110,14 @@ pin `_t_critical_975` (df=1→12.706, df=2→4.303); record full-matrix runtime 
 | D-ID | Expectation | Files | Status |
 | --- | --- | --- | --- |
 | D-040 | Add a `benchmark` CLI subcommand that runs the real paired `BenchmarkRunner` and writes JSON + Markdown reports to a chosen output directory; deterministic, no fabricated values, with runtime tests. | `src/adaptive_robot/cli.py`, `tests/test_cli_bench.py` (new) | GATED (remediation VERIFY `gate_d040b` GREEN, 159 tests; CRITIC PASS) |
-| D-041 | MOTHER-RUN experiment: execute the real benchmark (3 terrain families x 5 paired seeds x 7 methods, 1800 steps) and save the machine-readable + Markdown reports under `runs/benchmark/`. Critic audits the produced report for honesty (simulated status, oracle separation, no invented numbers). | `runs/benchmark/*` (generated, gitignored) | FAILED (CRITIC: comparator path confounded; all fair baselines AND oracle pinned with ~1600 collisions) — REMEDIATION WAVE OPEN |
+| D-041 | MOTHER-RUN experiment: execute the real benchmark (3 terrain families x 5 paired seeds x 7 methods, 1800 steps) and save the machine-readable + Markdown reports under `runs/benchmark/`. Critic audits the produced report for honesty (simulated status, oracle separation, no invented numbers). | `runs/benchmark/*` (generated, gitignored) | GATED (fair re-run after D-043/D-044 remediation; CRITIC PASS on honesty) |
+
+**D-041 final result (IMPORTANT — reported honestly):** proposed 0.667 success / 0.610 SPL;
+pure pursuit 1.000 / 0.934; DWA 0.933 / 0.861; slope costmap 0.533 / 0.492; TERP 0.600 / 0.538;
+static LTC 0.400 / 0.357; oracle privileged/separate. The proposed method does **NOT** beat the
+classical baselines; significant paired differences are in the worse direction (e.g. pure pursuit
+SPL −0.324, p=6.1e-5). The only supported benefit is over static LTC (SPL +0.253, p=0.0386).
+The earlier invalid run and its p=0.00195 are superseded and must not be quoted.
 
 ## Wave 4 remediation — fair comparator path (2026-11-24)
 
@@ -124,7 +131,13 @@ safety layer and the same occupancy-grid A* path information (via `obs[1]`); onl
 policy differs. The false "steer from info scalars" mechanism claim was removed; the scalars are
 honestly documented as lookahead-distance/pose telemetry. Oracle remains privileged via terrain
 sampling for speed only and excluded from fair statistics. Fair enough to re-run D-041.
-| D-042 | Write `docs/RESULTS.md` interpreting the ACTUAL numbers produced by D-041: what each metric means, what the comparisons support and do not support, limitations, and how to reproduce. No overstated novelty claims. | `docs/RESULTS.md` (new), `README.md` (pointer only) | PENDING (blocked until D-041 GATED) |
+| D-042 | Write `docs/RESULTS.md` interpreting the ACTUAL numbers produced by D-041: what each metric means, what the comparisons support and do not support, limitations, and how to reproduce. No overstated novelty claims. | `docs/RESULTS.md` (new), `README.md` (pointer only), `docs/BENCHMARK.md` (pointer + caveats) | GATED (VERIFY `gate_d042` GREEN, 176 tests; CRITIC PASS) |
+
+## Swarm status: Wave 4 COMPLETE — all Ds GATED (D-040 through D-044)
+
+The comparison was actually executed with a fair comparator and reported honestly. Headline: the
+proposed method does NOT beat the classical baselines; the only supported benefit is over the
+static-LTC ablation. See `docs/RESULTS.md`. The legacy 9/9 paper-target checks remain unchanged.
 
 ## Swarm status: Wave 1-3 ALL Ds GATED (D-000 through D-032)
 

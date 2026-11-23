@@ -78,6 +78,8 @@ the naive baseline cannot reach the goal; `paper_comparison` therefore uses
 `docs/PAPER_RESULTS.md` for the full caveat and the camera-ready paper's
 stacked-ensemble/LTCNN discrepancy.
 
+For the new simulated terrain benchmark (a separate run, not these paper targets), see [`docs/RESULTS.md`](docs/RESULTS.md).
+
 ## Tests
 
 ```powershell

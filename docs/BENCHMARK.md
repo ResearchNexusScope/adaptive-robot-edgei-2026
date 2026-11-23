@@ -7,6 +7,25 @@ data, not the published paper's measurements, and not the legacy six-scenario
 emulation in `docs/PAPER_RESULTS.md`. Machine-readable output carries
 `status: "simulated"` and `not_experimental_data: true`.
 
+## Actual results
+
+The interpretation of the fair 3 families x 5 paired seeds x 7 methods x
+1800-step run is in [`RESULTS.md`](RESULTS.md). Those simulated numbers are
+distinct from both this protocol and the legacy paper-target emulation in
+`docs/PAPER_RESULTS.md`.
+
+Two interpretation caveats (full discussion in `RESULTS.md`):
+
+- The report's paired tests are computed per comparison and are **not corrected
+  for multiplicity** across methods, families, metrics or stress analyses. The
+  report contains 40 such tests, so a nominally significant p-value is expected
+  by chance alone.
+- A **sign-test p-value can disagree with the paired mean-difference 95%
+  interval**. For example, DWA SPL has 10 positive and 4 negative nonzero
+  paired differences with p = 0.1796 (not significant), yet its mean difference
+  is negative with an interval that excludes zero. Both summaries are reported
+  as produced; neither is silently preferred.
+
 ## Scope
 
 The benchmark compares the proposed terrain-adaptive controller with named
