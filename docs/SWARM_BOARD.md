@@ -37,4 +37,16 @@ Per swarm rule, no next D is authorized while a reported D is FAILED. The D-012 
 `gate_d012b`: pytest 15 passed (9 legacy + 6 new terrain-path tests), simulate comparison_pass=true, verify 9/9 PASS. The blocker (no runtime terrain test) is now empirically addressed. Fresh Critic re-audit running; D-013 still blocked.
 
 **[12 | 2026-11-23] GATE → wave 1 cores — mother (D-010/D-011/D-012 GATED)**
-Fresh D-012 CRITIC PASS: all four findings genuinely remediated; legacy path, 8-feature contract and RNG determinism hold. All three terrain-core Ds are GATED and committed by mother; D-013 authorized with carried-forward test duties from the D-010 and D-011 Critics.
+Fresh D-012 CRITIC PASS: all four findings genuinely remediated; legacy path, 8-feature contract and RNG determinism hold. All three terrain-core Ds are GATED and committed as `1e518e6`; D-013 authorized with carried-forward test duties from the D-010 and D-011 Critics.
+
+**[13 | 2026-11-23] REPORT → user — mother (D-013 dispatched)**
+D-013 echo owns `sim/gym.py`, `tests/test_terrain.py`, `tests/test_terrain_id.py`, `tests/test_gym.py`. It must wire real terrain + identifier into `Beetlebot.step`, enforce the unknown-terrain contract, and add the terrain/identifier tests the Critics required. No LTC controller wiring yet (D-020).
+
+**[14 | 2026-11-23] GATE → D-013 — mother (VERIFY RED)**
+`gate_d013`: 2 failed / 44 passed. Both are bugs in D-013's own new tests: `test_gym.py:216` uses scalar `math.isfinite` on a 19-element array; `test_terrain_id.py:147` expects an all-zero condition while its fixture supplies real roughness=0.15 evidence. Legacy simulate/verify stayed GREEN. Per swarm rule, no Critic and no next D until the owning echo fixes the exact failures; remediation dispatched.
+
+**[15 | 2026-11-23] GATE → D-013 — mother (remediation VERIFY GREEN)**
+`gate_d013b`: pytest 46 passed (9 legacy + 6 terrain-path + 31 new gym/terrain/identifier tests), simulate comparison_pass=true, verify 9/9 PASS. Both RED fixes were test-only and preserved assertion strength. Critic re-audit running; D-013 not GATED yet.
+
+**[16 | 2026-11-23] GATE → wave 1 complete — mother (D-013 GATED)**
+D-013 CRITIC PASS with non-blocking advisories. TerrainGym really drives the terrain path, unknown-terrain contract is structurally enforced, carried-forward tests are meaningful, reward documented, legacy runner unaffected. All Wave 1 Ds GATED and committed; Wave 2 (online-adaptive LTC + SHMS) to be defined and dispatched next.

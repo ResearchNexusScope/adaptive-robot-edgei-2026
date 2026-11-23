@@ -46,7 +46,12 @@ in a later D so it is actually consumed.
 unit-tested and only catches raised exceptions, not `None`/invalid sample returns; the
 `terrain.height(...)` probes sit outside the try. Real `TerrainField` never returns None, so no
 silent-flat risk with the actual API. Optional follow-up test only.
-| D-013 | TerrainGym episode wrapper (`reset(seed, family)` / `step(action)`) wiring terrain + sensors + robot, and integration tests for terrain families, unknown-terrain contract, rollover and energy. Carried-forward test duties: `tests/test_terrain.py` must cover determinism, bounded/no-NaN outputs, 7-family distinctness and the 0.6 m gate aperture (D-010 Critic); `tests/test_terrain_id.py` must cover bounds, determinism, reset and degenerate inputs (D-011 Critic). | `src/adaptive_robot/sim/gym.py`, `tests/test_terrain.py`, `tests/test_terrain_id.py`, `tests/test_gym.py` | PENDING (authorized) |
+| D-013 | TerrainGym episode wrapper (`reset(seed, family)` / `step(action)`) wiring terrain + sensors + robot, and integration tests for terrain families, unknown-terrain contract, rollover and energy. Carried-forward test duties: `tests/test_terrain.py` must cover determinism, bounded/no-NaN outputs, 7-family distinctness and the 0.6 m gate aperture (D-010 Critic); `tests/test_terrain_id.py` must cover bounds, determinism, reset and degenerate inputs (D-011 Critic). | `src/adaptive_robot/sim/gym.py`, `tests/test_terrain.py`, `tests/test_terrain_id.py`, `tests/test_gym.py` | GATED (remediation VERIFY `gate_d013b` GREEN, 46 tests; CRITIC PASS) |
+
+**D-013 Critic advisory (non-blocking):** no direct steering-direction assertion for the action
+override; `config.unknown_terrain` is currently an unused compatibility flag (privacy is enforced
+structurally); reset observation's roughness comes from the occupancy world while later steps use
+the hidden TerrainField; `gym.__init__` `model` parameter contract is undocumented.
 
 ## Wave 2+ (not yet dispatched)
 
