@@ -9,6 +9,7 @@ import numpy as np
 
 from ..config import FEATURE_NAMES, SimConfig
 from .planner import cross_track_error
+from .protocol import TerrainCondition
 from .world import GridWorld, Pose
 
 
@@ -25,6 +26,12 @@ class SensorReading:
     imu_tilt: float
     path_error: float
     heading_error: float
+    # Optional self-supervised terrain estimate, supplied by the previous
+    # step's InteractionObservation. It never enters ``features``: the trained
+    # LTC consumes exactly the eight FEATURE_NAMES values above. The value is
+    # carried here for later LTC conditioning; the controller does not use it
+    # yet (that wiring belongs to a later D-ID).
+    condition: TerrainCondition | None = None
 
     def as_dict(self) -> Dict[str, float]:
         return dict(zip(FEATURE_NAMES, self.features.tolist()))
@@ -61,6 +68,7 @@ class SensorSuite:
         rpm_delta: float,
         rng: np.random.Generator,
         goal_point: Tuple[float, float] | None = None,
+        condition: TerrainCondition | None = None,
     ) -> SensorReading:
         ranges = np.array([
             world.raycast(pose, float(angle), self.config.lidar_range, self.config.lidar_step)
@@ -116,4 +124,5 @@ class SensorSuite:
             imu_tilt=imu_tilt,
             path_error=path_error,
             heading_error=heading_error,
+            condition=condition,
         )

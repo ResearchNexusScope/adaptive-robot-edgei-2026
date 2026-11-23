@@ -26,10 +26,27 @@ bounds are a producer contract rather than an enforced invariant.
 
 | D-ID | Expectation | Files (owned) | Status |
 | --- | --- | --- | --- |
-| D-010 | `TerrainField` implementation plus seeded generators for flat, rolling hills, rubble, deformable soil, steps/ledges, mixed held-out, and 0.6 m gate. Terrain is hidden from the global planner; only local sampling is exposed. Real code, no placeholders. | `src/adaptive_robot/sim/terrain.py`, `src/adaptive_robot/sim/terrains.py` | PENDING |
-| D-011 | Self-supervised online terrain identifier producing `TerrainCondition` from interaction residuals (slip, IMU tilt variance, odom drift, local slope/roughness). No manual terrain labels. Bounded, deterministic, resettable. | `src/adaptive_robot/sim/terrain_id.py` | PENDING |
-| D-012 | Beetlebot dynamics upgraded with slope-induced slip, roll/pitch, rollover detection, energy accounting, and conditioning features appended to the sensor feature vector. Existing `paper_scenario` behaviour must remain regression-green. | `src/adaptive_robot/sim/robot.py`, `src/adaptive_robot/sim/sensors.py` | PENDING |
-| D-013 | TerrainGym episode wrapper (`reset(seed, family)` / `step(action)`) wiring terrain + sensors + robot, and integration tests for terrain families, unknown-terrain contract, rollover and energy. | `src/adaptive_robot/sim/gym.py`, `tests/test_terrain.py`, `tests/test_gym.py` | PENDING |
+| D-010 | `TerrainField` implementation plus seeded generators for flat, rolling hills, rubble, deformable soil, steps/ledges, mixed held-out, and 0.6 m gate. Terrain is hidden from the global planner; only local sampling is exposed. Real code, no placeholders. | `src/adaptive_robot/sim/terrain.py`, `src/adaptive_robot/sim/terrains.py` | GATED (VERIFY `gate_d010` GREEN; CRITIC PASS) |
+
+**D-010 Critic notes (carried forward, not blockers):** no terrain-specific tests yet — D-013 owns
+`tests/test_terrain.py` and must cover determinism, bounded/no-NaN outputs, 7-family distinctness
+and the 0.6 m gate aperture. Known minor limitation: `_grid` in `terrains.py` uses `max(8, ...)`
+while `TerrainField.__init__` uses `max(1, ...)`, so `make_terrain(size=...)` with fewer than 8 cells
+raises a shape mismatch; default config is unaffected. Private `__slots__` attributes are
+convention-level hiding, not enforced secrecy.
+| D-011 | Self-supervised online terrain identifier producing `TerrainCondition` from interaction residuals (slip, IMU tilt variance, odom drift, local slope/roughness). No manual terrain labels. Bounded, deterministic, resettable. | `src/adaptive_robot/sim/terrain_id.py` | GATED (VERIFY `gate_d011` GREEN; CRITIC PASS) |
+
+**D-011 Critic advisory (carried forward):** add `tests/test_terrain_id.py` (D-013) for bounds,
+determinism, `reset()` and degenerate inputs; clarify in the docstring that `contact_uncertainty`
+uses an uncalibrated nominal work proxy; route `TerrainCondition` into the LTC conditioning path
+in a later D so it is actually consumed.
+| D-012 | Beetlebot dynamics upgraded with slope-induced slip, roll/pitch, rollover detection, energy accounting, and conditioning features exposed to the sensor reading. Existing `paper_scenario` behaviour must remain regression-green. | `src/adaptive_robot/sim/robot.py`, `src/adaptive_robot/sim/sensors.py`, `tests/test_terrain_path.py` | GATED (remediation VERIFY `gate_d012b` GREEN, 15 tests; fresh CRITIC PASS) |
+
+**D-012 Critic advisory (non-blocking):** the `terrain_sample_failed` flag's positive path is not
+unit-tested and only catches raised exceptions, not `None`/invalid sample returns; the
+`terrain.height(...)` probes sit outside the try. Real `TerrainField` never returns None, so no
+silent-flat risk with the actual API. Optional follow-up test only.
+| D-013 | TerrainGym episode wrapper (`reset(seed, family)` / `step(action)`) wiring terrain + sensors + robot, and integration tests for terrain families, unknown-terrain contract, rollover and energy. Carried-forward test duties: `tests/test_terrain.py` must cover determinism, bounded/no-NaN outputs, 7-family distinctness and the 0.6 m gate aperture (D-010 Critic); `tests/test_terrain_id.py` must cover bounds, determinism, reset and degenerate inputs (D-011 Critic). | `src/adaptive_robot/sim/gym.py`, `tests/test_terrain.py`, `tests/test_terrain_id.py`, `tests/test_gym.py` | PENDING (authorized) |
 
 ## Wave 2+ (not yet dispatched)
 

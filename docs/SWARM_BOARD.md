@@ -19,4 +19,22 @@ D-ID register + board + single verifier + shared protocol established. Gradle-sp
 WARN: unexplained `gate_d001b.exit=2` / `gate_d006` artifacts. RESOLVED by mother: timestamps predate this verifier run and logs reference `src/dhmm` (unrelated project). Hardening applied: verifier clears its report dir before simulating; `TerrainCondition` bounds reworded as a producer contract. Final VERIFY pending, then D-001 → GATED.
 
 **[6 | 2026-11-23] GATE → wave 0 — mother (D-001 GATED)**
-Final CRITIC PASS, no blockers. VERIFY `gate_d001_final` GREEN (9 tests / comparison_pass=true / 9× PASS). D-001 marked GATED in the register; Wave 0 committed by mother; Wave 1 D-010..D-013 authorized.
+Final CRITIC PASS, no blockers. VERIFY `gate_d001_final` GREEN (9 tests / comparison_pass=true / 9× PASS). D-001 marked GATED in the register; Wave 0 committed as `57adf16`; Wave 1 D-010..D-013 authorized.
+
+**[7 | 2026-11-23] REPORT → user — mother (Wave 1 dispatched)**
+D-010 terrain field, D-011 terrain identifier, D-012 robot dynamics dispatched to three echoes on `opencode/hy4-flash-free` with disjoint file ownership and the no-build/no-commit contract. D-013 (TerrainGym + integration tests) held until these three pass their per-D gates.
+
+**[8 | 2026-11-23] GATE → wave 1 — mother (D-010/D-011/D-012 VERIFY GREEN)**
+Per-D serial verifier runs `gate_d010`, `gate_d011`, `gate_d012`: pytest 9 passed, simulate comparison_pass=true, verify 9/9 PASS in each. These prove legacy non-regression; the new terrain path is not exercised by the legacy runner yet. Three read-only Critics launched (one per D). No D is GATED until its Critic returns PASS.
+
+**[9 | 2026-11-23] CRITIC → wave 1 — mother (D-010 PASS, D-011 PASS, D-012 FAIL)**
+D-010 and D-011 GATED with advisory notes (terrain tests and identifier tests assigned to D-013; minor edge cases documented in register). D-012 FAILED: BLOCKER = terrain path has no runtime test at all; MINOR = silent flat degradation, non-uniform rollover record, speculative duck-typing. D-012 remediation dispatched with ownership of a NEW `tests/test_terrain_path.py`. D-013 remains blocked.
+
+**[10 | 2026-11-23] REPORT → user — mother (D-012 remediation in flight)**
+Per swarm rule, no next D is authorized while a reported D is FAILED. The D-012 echo is fixing the exact Critic findings; mother will re-run VERIFY and a fresh Critic before accepting.
+
+**[11 | 2026-11-23] GATE → D-012 — mother (remediation VERIFY GREEN)**
+`gate_d012b`: pytest 15 passed (9 legacy + 6 new terrain-path tests), simulate comparison_pass=true, verify 9/9 PASS. The blocker (no runtime terrain test) is now empirically addressed. Fresh Critic re-audit running; D-013 still blocked.
+
+**[12 | 2026-11-23] GATE → wave 1 cores — mother (D-010/D-011/D-012 GATED)**
+Fresh D-012 CRITIC PASS: all four findings genuinely remediated; legacy path, 8-feature contract and RNG determinism hold. All three terrain-core Ds are GATED and committed by mother; D-013 authorized with carried-forward test duties from the D-010 and D-011 Critics.
