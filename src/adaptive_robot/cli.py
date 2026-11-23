@@ -51,6 +51,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_verify.add_argument("report", type=Path)
     p_verify.add_argument("--tolerance", type=float, default=PaperTargets().tolerance)
 
+    p_bench = sub.add_parser(
+        "benchmark",
+        help="run the real paired terrain-adaptive benchmark and write JSON + Markdown reports",
+    )
+    p_bench.add_argument("--out", type=Path, default=Path("runs/benchmark"))
+    p_bench.add_argument("--families", nargs="+", default=None,
+                         help="terrain families (default: all seven)")
+    p_bench.add_argument("--seeds", nargs="+", type=int, default=None,
+                         help="explicit paired episode seeds (count must equal --episodes)")
+    p_bench.add_argument("--methods", nargs="+", default=None,
+                         help="controllers to include (default: proposed + fair baselines + oracle)")
+    p_bench.add_argument("--episodes", type=int, default=5,
+                         help="episodes per (family, seed) cell")
+    p_bench.add_argument("--max-steps", type=int, default=None,
+                         help="control steps per episode (default: SimConfig.max_steps)")
+    p_bench.add_argument("--seed", type=int, default=SimConfig().seed,
+                         help="base seed used when --seeds is not supplied")
+
     return parser
 
 
@@ -151,6 +169,49 @@ def cmd_simulate(args: argparse.Namespace) -> int:
     return 0 if report.paper_comparison["pass"] else 2
 
 
+def cmd_benchmark(args: argparse.Namespace) -> int:
+    # Lazy import keeps the base CLI free of the simulator/benchmark stack.
+    from .bench import BenchmarkRunner, write_json, write_markdown
+
+    try:
+        config = SimConfig(seed=args.seed)
+        runner = BenchmarkRunner(
+            config,
+            families=args.families,
+            seeds=args.seeds,
+            methods=args.methods,
+        )
+        result = runner.run(args.episodes, max_steps=args.max_steps)
+    except ValueError as exc:
+        # Invalid families/methods or a seed/episode mismatch is a caller error,
+        # never a successful run. Do not write any report in that case.
+        print("benchmark failed: %s" % exc)
+        return 2
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    json_path = write_json(result, args.out / "benchmark_report.json")
+    markdown_path = write_markdown(result, args.out / "benchmark_report.md")
+
+    fair = result.methods.get("fair", [])
+    overall = {
+        method: {
+            "success": result.aggregates["fair"][method]["overall"]["success"]["mean"],
+            "spl": result.aggregates["fair"][method]["overall"]["spl"]["mean"],
+        }
+        for method in fair
+    }
+    print(json.dumps({
+        "status": result.design.get("status"),
+        "families": list(result.families),
+        "seeds": list(result.seeds),
+        "methods": list(result.methods.get("order", [])),
+        "overall": overall,
+        "json_report": str(json_path),
+        "markdown_report": str(markdown_path),
+    }, indent=2))
+    return 0
+
+
 def cmd_verify(args: argparse.Namespace) -> int:
     report = json.loads(args.report.read_text(encoding="utf-8"))
     comparison = report.get("paper_comparison")
@@ -178,6 +239,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "train": cmd_train,
         "simulate": cmd_simulate,
         "verify": cmd_verify,
+        "benchmark": cmd_benchmark,
     }[args.command](args)
 
 

@@ -105,7 +105,15 @@ pin `_t_critical_975` (df=1→12.706, df=2→4.303); record full-matrix runtime 
 `config_injection.injected` metadata when static LTC is excluded from the method list.
 | D-032 | Ablations + experiment configs + docs: w/o LTC, w/o SHMS, w/o online adaptation, w/o self-supervised ID; mid-episode terrain-change adaptation test; held-out terrain family generalization; sensor-noise sweep. Update docs/BENCHMARK.md and paper results provenance. | `src/adaptive_robot/bench/ablate.py` (new), `experiments/*.yaml` (new), `docs/BENCHMARK.md` (new), `docs/PAPER_RESULTS.md`, `tests/test_ablate.py` (new) | GATED (remediation VERIFY `gate_d032d` GREEN, 153 tests; fresh CRITIC PASS) |
 
-## Swarm status: ALL Ds GATED (D-000 through D-032)
+## Wave 4 — Actually run the comparison (user request, 2026-11-24)
+
+| D-ID | Expectation | Files | Status |
+| --- | --- | --- | --- |
+| D-040 | Add a `benchmark` CLI subcommand that runs the real paired `BenchmarkRunner` and writes JSON + Markdown reports to a chosen output directory; deterministic, no fabricated values, with runtime tests. | `src/adaptive_robot/cli.py`, `tests/test_cli_bench.py` (new) | GATED (remediation VERIFY `gate_d040b` GREEN, 159 tests; CRITIC PASS) |
+| D-041 | MOTHER-RUN experiment: execute the real benchmark (3 terrain families x 5 paired seeds x 7 methods x 200 steps) and save the machine-readable + Markdown reports under `runs/benchmark/`. Critic audits the produced report for honesty (simulated status, oracle separation, no invented numbers). | `runs/benchmark/*` (generated, gitignored) | PENDING (blocked until D-040 GATED) |
+| D-042 | Write `docs/RESULTS.md` interpreting the ACTUAL numbers produced by D-041: what each metric means, what the comparisons support and do not support, limitations, and how to reproduce. No overstated novelty claims. | `docs/RESULTS.md` (new), `README.md` (pointer only) | PENDING (blocked until D-041 GATED) |
+
+## Swarm status: Wave 1-3 ALL Ds GATED (D-000 through D-032)
 
 Wave 0 infrastructure, Wave 1 terrain environment, Wave 2 online adaptation, and Wave 3 baselines +
 benchmark + ablations are all verified. Every D passed VERIFY and the read-only Critic gate; every

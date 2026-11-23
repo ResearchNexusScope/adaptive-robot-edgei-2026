@@ -131,3 +131,9 @@ Final CRITIC PASS for D-032: all five findings closed with code/docs evidence (p
 
 **[43 | 2026-11-23] GATE → SWARM COMPLETE — mother (FINAL VERIFY GREEN)**
 `gate_final` on the fully committed tree: pytest 153 passed, simulate comparison_pass=true, verify 9/9 PASS. Commits: `57adf16` (Wave 0), `1e518e6` (Wave 1), `a7736fb` (D-013), `257d8c1` (Wave 2), `ecb660a` (D-030), `d5d86eb` (D-031), `3cc74cc` (D-032). Swarm closed.
+
+**[44 | 2026-11-24] REQUEST → user — mother (Wave 4 opened)**
+User asked to actually run the comparison as a new swarm wave. Wave 4 defined: D-040 CLI wiring, D-041 mother-run real benchmark (3 families x 5 seeds x 7 methods x 200 steps) with Critic audit of the report, D-042 honest results documentation.
+
+**[45 | 2026-11-24] GATE → D-040 — mother (GATED)**
+`gate_d040` RED (3 tests: one explicit seed with default episodes=5 — CLI correctly rejected). Echo fixed the test fixtures only; `gate_d040b` GREEN (159 tests), CRITIC PASS. CLI forwards all flags, copies every printed number from BenchmarkResult, error path writes no report, lazy import keeps heavy deps out of base CLI. Advisory: oracle-only runs silently produce an empty fair table; stale reports survive failed runs. D-040 GATED; mother about to run the real benchmark.
