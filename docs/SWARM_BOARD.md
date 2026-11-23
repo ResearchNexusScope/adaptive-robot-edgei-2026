@@ -128,3 +128,6 @@ Final Critic found three MAJOR honesty issues: (1) `w/o LTC` MLP is under-sized 
 
 **[42 | 2026-11-23] GATE → SWARM COMPLETE — mother (ALL Ds GATED)**
 Final CRITIC PASS for D-032: all five findings closed with code/docs evidence (parameter-match worst gap 2 across 27 configs, 7297 matched exactly; YAML 2/1 aligned and asserted; no overstated held-out claim repo-wide; control error labelled no-signal; dead branch removed). All D-000..D-032 GATED; every FAIL remediated and re-audited. Legacy paper simulation bit-identical (9/9 PASS in every gate). Mother committing final cluster and running a final end-to-end verification.
+
+**[43 | 2026-11-23] GATE → SWARM COMPLETE — mother (FINAL VERIFY GREEN)**
+`gate_final` on the fully committed tree: pytest 153 passed, simulate comparison_pass=true, verify 9/9 PASS. Commits: `57adf16` (Wave 0), `1e518e6` (Wave 1), `a7736fb` (D-013), `257d8c1` (Wave 2), `ecb660a` (D-030), `d5d86eb` (D-031), `3cc74cc` (D-032). Swarm closed.
