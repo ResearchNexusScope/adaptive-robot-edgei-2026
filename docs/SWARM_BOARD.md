@@ -73,4 +73,22 @@ D-022 FAILED: (1) BLOCKER — `_ReferenceRLSAdapter` is 7-dim with intercept and
 `gate_d021`: 73 tests passed, simulate comparison_pass=true, verify 9/9 PASS. CRITIC PASS: sign hazard closed (both wheels slow under risky terrain, non-tautological test), `speed_bias_target` used in the real gym->controller->adapter chain, legacy golden RPM numerics and RNG streams unchanged, unknown-terrain contract intact with scalar `adapter_bias`. Terrain condition now genuinely changes commands.
 
 **[24 | 2026-11-23] GATE → wave 2 complete — mother (D-022 GATED)**
-`gate_d022b`: 73 tests passed, simulate comparison_pass=true, verify 9/9 PASS. Fresh CRITIC PASS: fallback is now an exact 6-dim/no-intercept innovation-based mirror of the real adapter (parity 1e-10), auto-path non-degeneracy proven, categorical keys auto-inferred, legacy space/RNG and paper-target results untouched. All Wave 2 Ds GATED; mother committing the cluster. Next: Wave 3 baselines + benchmark runner.
+`gate_d022b`: 73 tests passed, simulate comparison_pass=true, verify 9/9 PASS. Fresh CRITIC PASS: fallback is now an exact 6-dim/no-intercept innovation-based mirror of the real adapter (parity 1e-10), auto-path non-degeneracy proven, categorical keys auto-inferred, legacy space/RNG and paper-target results untouched. All Wave 2 Ds GATED; committed as `257d8c1`.
+
+**[25 | 2026-11-23] REPORT → user — mother (Wave 3 dispatched)**
+D-030 dispatched: competent baseline suite (A*/pure pursuit, DWA, Nav2-style slope costmap, TERP-style elevation attention, static LTC, oracle upper bound) on the same TerrainGym sensors/seeds. D-031 (paired benchmark runner + statistics) blocked until D-030 is GATED; D-032 (ablations + docs) blocked until D-031 is GATED.
+
+**[26 | 2026-11-23] REPORT → D-030 — mother (echo reported, VERIFY running)**
+Six baselines delivered with cited algorithms (Coulter pure pursuit; Fox/Burgard/Thrun DWA; Lu/Hershberger/Smart Nav2-style costmap; Weerakoon/Kim/Kapadia ICRA 2022 TERP analogue; real static NumpyLTCNet; privileged oracle explicitly excluded from fair comparison). Unknown-terrain contract enforced via observation/info whitelist; oracle bound explicitly and labelled privileged. `gate_d030` running.
+
+**[27 | 2026-11-23] GATE → D-030 — mother (VERIFY GREEN)**
+`gate_d030`: 133 tests passed, simulate comparison_pass=true, verify 9/9 PASS. Critic auditing the no-straw-man claim, unknown-terrain contract and oracle honesty before D-031 is authorized.
+
+**[28 | 2026-11-23] CRITIC → D-030 — mother (FAIL, remediation dispatched)**
+Core six-baseline suite is competent and honest, but BLOCKER: static-LTC bypasses `DriveController`, so a gap vs the adaptive method is confounded and cannot support the novelty claim. Remediation: route static LTC through the IDENTICAL controller with adaptation disabled; add a directional "rough lowers speed" test; fix the A*/pure-pursuit naming. D-031 remains blocked.
+
+**[29 | 2026-11-23] GATE → D-030 — mother (remediation VERIFY GREEN)**
+`gate_d030b`: 134 tests passed, simulate comparison_pass=true, verify 9/9 PASS. Static LTC now runs the real DriveController with adaptation disabled (only disclosed caveat: 19-float contract lacks tilt_rate/sector minima, set to neutral/symmetric). Directional speed test added; naming fixed. Fresh Critic re-audit running.
+
+**[30 | 2026-11-23] CRITIC → D-030 — mother (PASS + advisories, short fix dispatched)**
+Confound resolved: static LTC uses the identical DriveController with only adaptation disabled; directional slowdown real; naming honest; oracle excluded from fair set. Four non-blocking advisories sent back before D-031: (1) inject the gym's SimConfig into StaticLTCBaseline (it hardcoded its own, so non-default controller constants would silently diverge), (2) disclose the noisy-tilt input difference, (3) correct a test comment claiming the LTC input is unchanged when feature [4] changes, (4) soften the "exactly reproduces wheel commands" claim to note action-interface re-clip.

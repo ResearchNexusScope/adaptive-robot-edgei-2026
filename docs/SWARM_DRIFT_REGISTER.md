@@ -82,8 +82,23 @@ to adapter.update" concern is closed by D-022's single `_run_episode()` driver, 
 `innovation = residual - bias` for both the real and fallback adapters. The fallback is now an exact
 6-dim/no-intercept mirror of `OnlineTerrainAdapter` with a parity test at 1e-10.
 | D-022 | Extend SHMS to search adapter/conditioning variants (e.g. forgetting factor, regularisation, conditioning on/off) while preserving the legacy search space and determinism; tests cover reproducibility and non-degenerate selection. | `src/adaptive_robot/optim/shms.py`, `tests/test_shms.py`, `src/adaptive_robot/optim/__init__.py` | GATED (remediation VERIFY `gate_d022b` GREEN, 73 tests; fresh CRITIC PASS) |
-| D-030 | Baseline suite: A*/pure pursuit, DWA, MPC/TEB-style, Nav2-style costmap, TERP-style, PPO/DQN, static LTC, oracle | PENDING |
-| D-031 | Benchmark runner: paired seeds, per-terrain-family reports, CIs and paired tests | PENDING |
+| D-030 | Competent baseline suite against the SAME TerrainGym sensors/seeds, at least: geometric (A*+pure pursuit + DWA-style), slope-aware costmap (Nav2-style), TERP-style elevation-attention analogue, static LTC (no online adaptation), and oracle-terrain upper bound. Each baseline is a real controller with cited algorithm, no straw men; all consume the same observation contract and expose the same info keys. | `src/adaptive_robot/baselines/__init__.py` (new), `src/adaptive_robot/baselines/classical.py` (new), `src/adaptive_robot/baselines/terrain.py` (new), `src/adaptive_robot/baselines/static_ltc.py` (new), `tests/test_baselines.py` (new) | GATED (CRITIC PASS after confound fix; advisories applied; `gate_d030c` GREEN, 135 tests) |
+
+**D-030 final state:** static LTC runs the identical `DriveController` with adaptation disabled;
+admits an injected `SimConfig` (D-031 MUST pass the gym's config). Disclosed residual differences:
+19-float contract lacks true body tilt, tilt_rate and sector minima (uses noisy IMU tilt and
+symmetric min_lidar), plus action-interface re-clip. These MUST be stated in `docs/BENCHMARK.md`
+so gaps are not attributed solely to adaptation. Oracle stays excluded from `FAIR_BASELINES`; DWA's
+scalar-LiDAR clearance assumption must also be disclosed.
+
+**D-030 Critic blocker:** the static-LTC baseline bypassed `DriveController` entirely, so a
+performance gap could not be attributed to adaptation alone. Remediation must route it through the
+IDENTICAL controller with condition/adapter omitted (true ablation), add a directional "rough
+terrain lowers speed" assertion, and fix the A*/pure-pursuit naming. D-031 integration requirements:
+aggregate ONLY `FAIR_BASELINES`, reset gym before `oracle.act` with identical seed, never include the
+oracle in fair statistics; DWA's scalar-LiDAR clearance limitation must be stated in the report.
+| D-031 | Benchmark runner with paired seeds/terrain instances: runs the proposed method plus every baseline on each terrain family, records success/SPL/time/energy/collisions/rollover/terrain-ID metrics, mean + 95% CI and paired significance tests; writes a machine-readable report and a Markdown table. No fabricated numbers; synthetic/simulated status explicit. | `src/adaptive_robot/bench/__init__.py` (new), `src/adaptive_robot/bench/runner.py` (new), `src/adaptive_robot/bench/report.py` (new), `tests/test_bench.py` (new) | PENDING (authorized — D-030 GATED) |
+| D-032 | Ablations + experiment configs + docs: w/o LTC, w/o SHMS, w/o online adaptation, w/o self-supervised ID; mid-episode terrain-change adaptation test; held-out terrain family generalization; sensor-noise sweep. Update docs/BENCHMARK.md and paper results provenance. | `src/adaptive_robot/bench/ablate.py` (new), `experiments/*.yaml` (new), `docs/BENCHMARK.md` (new), `docs/PAPER_RESULTS.md`, `tests/test_ablate.py` (new) | PENDING (blocked until D-031 GATED) |
 | D-040 | Experiment configs, figures, ablation tables, docs | PENDING |
 
 ## Gate rules
