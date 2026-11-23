@@ -1,0 +1,3 @@
+# Optional: only needed on the model-export machine that produces TFLite files.
+-r requirements.txt
+tensorflow>=2.13

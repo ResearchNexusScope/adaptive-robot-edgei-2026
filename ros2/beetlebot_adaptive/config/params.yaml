@@ -1,0 +1,7 @@
+adaptive_controller:
+  ros__parameters:
+    alpha: 0.40
+    beta: 0.60
+    max_speed: 0.55
+    seq_len: 8
+    safety_distance: 0.35

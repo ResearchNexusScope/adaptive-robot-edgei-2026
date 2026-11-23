@@ -1,0 +1,340 @@
+Adaptive Robot for Post Disaster Response and
+Survey using SLAM and Dynamic AI Model for
+Situational Navigation
+Pavithra S, Sugeeth Jayaraj S A, Jagadheshvar MM, and Govindaraj
+Palanisamy
+School of Computer Science and Engineering, Vellore Institute of Technology,
+Chennai, India
+pavithra.sekar@vit.ac.in, sugeethjayaraj.s2025@vitstudent.ac.in,
+jagadheshvar.2025@vitstudent.ac.in, npgovintarajan@gmail.com
+Abstract.This work presents an ROS2 robot intended for self-sufficient
+search and rescue missions in disaster-affected areas. For effective rapid
+disaster recovery response and post-disaster recovery assessment, the sys-
+tem combines autonomous decision-making, machine vision-based sur-
+vivor detection, and algorithms to effectively navigate the best route.
+A rear-wheel-driven ROS2 BeetleBot robot with self-balancing capabil-
+ity for terrestrial navigation, and also integrated models to dynamically
+learn from terrain and maintain speed and navigation by auto-adjusting.
+The research used mixed methods to evaluate the performance of the
+robot fitted with LiDAR, ultrasonic sensors, and an IMU. To facili-
+tate smooth mode changes and terrain-sensitive mobility, the control
+system makes use of sensor fusion techniques and adaptive stabilisa-
+tion algorithms. With onboard edge computing reducing latency, a deep
+learning-based system scans RGB and thermal images to detect survivors
+in real-time using models like YOLO and Faster R-CNN. Performance
+evaluation is conducted through structured testing in simulated disaster
+environments to assess mobility efficiency, detection accuracy, and power
+consumption. Experimental results validate the drone’s operational feasi-
+bility, demonstrating its potential for autonomous deployment in disaster
+response scenarios. Furthermore, work could be done in the field by gen-
+eral training in actual rescue scenarios to gather effectiveness data, as
+most of the research is done in an artificially constructed environment.
+Keywords:ROS2·BeetleBot·VeeRobot·Sensor fusion·LiDAR·
+Surveillance·Bimodal·Self-learning·Edge Intelligence·SLAM.
+1 Introduction
+The evolution of unmanned vehicles (UVs) has transformed multiple industries,
+particularly in the domain of disaster response and search-and-rescue (SAR) op-
+erations. Traditional robots have primarily focused on ground-based navigation,
+terrain mapping and purely evaluating environments. They don’t have proper
+intelligence to navigate the terrain on their own, limiting their movement and
+dexterity. The advent of unmanned vehicles with artificial intelligence allowed
+robots to move with basic awareness and intelligence by responding intelligently
+to stimuli from the surroundings and with high terrestrial manoeuvrability, sig-
+nificantly enhancing their versatility and efficiency in search and rescue missions.
+The systems have online capabilities that complement each other and allow the
+robot to reach the destination effectively using GPS. However, the intelligent AI
+agents depend on either purely offline or online modes to work.
+The offline approach allows for full autonomy to work in areas with lower
+connection speeds. It allows the robot to be truly autonomous and work based
+only on surrounding data. However, it tends to have lower accuracy and less
+ability to instruct in real time. The online approach allows for full remote control
+and advanced navigation. It also allows a human operator to take over when
+required. However, it poses connectivity latency issues among a host of other
+connection problems. Furthermore, the online approach does not allow the robot
+to adapt in real time.
+To fix such issues, hybrid approaches have been proposed where both the
+online and offline approaches are integrated together. Multiple approaches have
+been proposed where both the offline and online systems can be integrated. How-
+ever, the rise of edge intelligence and federated learning has led to the integration
+of these two ideas and approaches.
+These hybrid systems provide an innovative approach to disaster manage-
+ment, offering rapid response capabilities, real-time situational awareness, and
+improved survivability in hazardous conditions. By utilizing dual approach paradigms,
+hybrid drones significantly enhance the ability of emergency response teams to
+access vital information. Sophisticated base algorithms, such as object detec-
+tion, pattern recognition, and semantic segmentation, enable these drones to
+analyze and interpret extensive visual data in real-time. These functionalities
+are essential for locating survivors, evaluating structural integrity, and identi-
+fying hazardous situations. The application of Convolutional Neural Networks
+(CNNs) and deep learning models improves the accuracy of object detection, al-
+lowing drones to differentiate between debris and potential survivors. Addition-
+ally, the incorporation of thermal imaging and LiDAR-based depth perception
+aids navigation in environments with limited visibility, ensuring comprehensive
+inspections of critical areas during SAR operations. By integrating AI-driven
+decision-making processes, robot can autonomously adjust to changing disaster
+scenarios, rendering them invaluable assets for emergency responders.
+In this research paper, we will be working on one aspect of the field, namely
+helping control rotor spped dynamically based on terrain while running naviga-
+tion with SLAM in the paper.
+Despite their potential, rovers face several technological and operational chal-
+lenges. One of the primary concerns is power efficiency, as hybrid systems re-
+quire substantial energy to sustain terrestrial movement for long periods of time.
+Advances in battery technology, such as lithium-sulphur batteries and energy-
+efficient propulsion systems, are crucial in extending operational endurance. An-
+other critical challenge is environmental adaptability. Harsh weather conditions,
+unstable terrains, and electromagnetic interference can impact drone function-
+ality. The development of ethical AI models, transparent operational protocols,
+and community engagement initiatives will be detrimental in fostering public
+trust and maximizing the positive impact of unmanned vehicles in disaster re-
+sponse scenarios. The bots represent a transformative innovation in UV tech-
+nology, revolutionizing search and rescue operations through enhanced mobility,
+machine vision integration, and AI-driven adaptability.
+2 Related Works
+Ground vehicles require reliable control for stable performance. . Proportional
+Integral Derivative control supports self-balancing robots and provides a foun-
+dation for terrestrial vehicle development. This layered feedback improves stabil-
+ity. Disturbance observer-based control addresses external disturbances during
+movement. You should design control systems with strong rejection of environ-
+mental factors. Modern systems use unconventional methods to increase effi-
+ciency. The Quadrolltor enables controlled rolling and turning across multiple
+locomotion states. Passive wheels achieve efficiency through mechanical simplic-
+ity. Active wheel systems like the DoubleBee enhance terrestrial maneuverability.
+Protective cage structures allow platforms to traverse surfaces while retaining
+internal safety. Performance evaluations show energy efficiency improvements
+during terrestrial operation. Biomimetic approaches create unique capabilities.
+FCSTAR integrates climbing abilities to ascend vertical surfaces. Flying STAR
+enables crawling through tight spaces. Small robots incorporate wheels to walk
+and roll. Some systems even walk on slacklines or skateboards. Morphable de-
+signs like MTABot adjust wheel positions to optimize performance for specific
+ground conditions. Computer vision improves situational awareness. YOLO and
+Faster RCNN enable robots to identify obstacles. These technologies support
+navigation in complex terrains. Your design should emphasize accurate state es-
+timation and stable movement. Consistent performance across operating modes
+requires precise coordination of all mechanical parts.
+Tsunami rescue missions demand robots with high stability on debris. Beetle
+designs solve these problems with low centers of gravity and specialized limbs.
+Researchers at the University of Queensland use real beetles with electronic
+backpacks to find people in rubble. These systems reach a 90 percent success
+rate when climbing over obstacles. Natural movement saves more energy than
+traditional wheels. Whegs combine the speed of wheels with the climbing power
+of legs. These three-spoke parts allow a robot to climb over objects 1.5 times
+its own height. Modular systems like Kastor link units together to form bridges
+over gaps. These mechanical setups keep the robot moving after a tsunami re-
+cedes. The HyTAQ system uses a protective cage to roll over messy ground.
+This shell prevents damage when the robot hits sharp debris. Morphable robots
+like MTABot change their width to squeeze through narrow cracks in broken
+buildings. Vision systems give you the data to find victims. YOLO and Faster
+RCNN models spot human heat signatures and movement. Sensors for carbon
+dioxide and heartbeats find survivors buried under mud or wood.
+Biomimetic approaches have led to the development of innovative hybrid
+platforms with unique capabilities. For instance, FCSTAR [11], a hybrid robot
+that integrates flying and climbing abilities, draws inspiration from sprawling
+insects. This robot employs specialized limbs to ascend vertical surfaces while
+maintaining its flight functionality. Similarly, Flying STAR [12] introduced a
+hybrid robot capable of both crawling and flying, illustrating the advantages of
+biomimetic design. Another area of focus pertains to humanoid-inspired systems.
+Recent advancements in robotics [13] have led to small humanoid robots that
+incorporate both flight units and wheels. The LEONARDO [14] exemplifies an
+advanced hybrid locomotion system capable of walking, flying, slackline walking,
+and skateboarding.
+Recent research has increasingly focused on transformable robotic systems.
+The introduction of MTABot [15], equipped with two adjustable wheels, signi-
+fies a notable advancement in adaptive robotic design. Furthermore, investiga-
+tions into the dynamics and control requirements of amphibious fly-drive vehicles
+[16] have highlighted the complexities associated with aquatic operations. The
+Drivocopter concept [17] emphasizes energy efficiency through optimal mode
+switching. The DoubleBee [18], a hybrid aerial-ground robot featuring two ac-
+tive wheels, enhances terrestrial maneuverability while maintaining stable flight
+capabilities. A comprehensive review of intelligent amphibious ground-aerial ve-
+hicles has been conducted [19], exploring cutting-edge technologies using YOLO
+and Faster R-CNN [20,?].
+3 Proposed Methodology
+This method focuses on the development of a versatile hybrid robot that com-
+bines quad-rotor and car capabilities. This integration creates a platform specif-
+ically engineered for disaster response scenarios, capable of navigating complex
+environments and detecting survivors with high efficiency. Ground mode em-
+ploys two-wheel drive capabilities on relatively flat terrain, and balance mode
+operates on two rear wheels in an inverted pendulum configuration. The front
+wheels are designed as passive caster wheels to provide steering capabilities
+without additional actuators, while the motorized rear wheels enable efficient
+ground propulsion. This configuration optimizes weight distribution while en-
+suring multi-modal locomotion capabilities.
+Fig. 1 shows the overall architecture of the robot workflow during disaster
+response and survey operations. The robot’s behavior during ground motion is
+governed by translational and rotational equations that describe its motion in
+three-dimensional space:
+mpL =f TL +RfBB +fGB +fDB +fEB (1)
+JB ˙ωB +ωB×JBωB =−ω 1−ω 2 +dω 1BfB
+1 +dω 2BfB
+2 (2)
+Image
+Fig. 1.Proposed System Architecture for Adaptive Robot for Post Disaster Response
+wheremrepresents the vehicle mass,p L is the linear acceleration in the
+inertial frame,f TL denotes the total thrust generated,Ris the rotation matrix,
+JB represents the inertia matrix, andω 1,ω 2 represent propeller torques.
+When operating on four wheels, the ground locomotion dynamics are de-
+scribed by:
+mpwiL =f wgL +Rw(ff1Wi +fmWi )−Rf wiB (3)
+Jw ˙ωWi +ωWi×JwωWi =τ i +dωWi fiWi (4)
+The balance mode utilizes an inverted pendulum model, critical for main-
+taining stability on two wheels:
+I ¨θ=mglsinθ−τ m +d(5)
+whereIis the moment of inertia about the wheel axis,θis the tilt angle, and
+τm is the motor torque. The linear motion during balancing is described by:
+m¨x=Fm−Ff−mgsinθ(6)
+The relationship between wheel positions and the drone’s body position is:
+pwiL =p L +RBdB
+i (7)
+The control architecture employs a hierarchical structure. The controller im-
+plements a cascaded structure with position and attitude control loops:
+ua =K p(pdes−p) +K d(vdes−v) +K i
+Z
+(pdes−p)dt(8)
+τa =J B(Kω(ωdes−ω) + ˙ωdes) +ω×J Bω(9)
+Ground locomotion is managed through a differential drive controller:
+ug =K pg(pdes−p) +K dg(vdes−v) +K ig
+Z
+(pdes−p)dt(10)
+The balance mode implements a Linear Quadratic Regulator (LQR):
+ua =−K lqr xb (11)
+The robot incorporates multiple complementary sensors for robust survivor
+detection. The detection probability is modeled as:
+P(H|I) =
+NX
+i=1
+wiPi(I) (12)
+Detected survivors are localized in a global coordinate system:
+psG =p dG +RdGpsD (13)
+A reliable communication architecture ensures real-time data transmission:
+Rt =R max
+ Sc
+Smax
+ Ba
+Breq
+
+(14)
+3.1 Edge AI Architecture
+To bridge raw sensor data with autonomous actuation, a lightweight neural ar-
+chitecture is deployed directly on the onboard Raspberry Pi.
+Recurrent ArchitectureThe model processes a sequence of multidimensional
+sensor inputsX={x 1,x 2,...,x T}to predict continuous control states. We
+employ a Liquid Time-Constant (LTC)-inspired recurrent layer:
+ht = tanh(Wxt +Uht−1 +b) (15)
+whereWandUare learnable weight matrices. The continuous-time analog is
+defined as dh
+dt =− h
+τ +f(Wx+Uh+b).
+SHMS Hyperparameter OptimizationNetwork hyperparametersθ={units,d 1,d 2,η}
+are optimized offline using the Snail-inspired Heuristic Meta Search (SHMS) al-
+gorithm:
+θt+1
+i =θ t
+i +δ(16)
+Hardware DeploymentThe optimized model is converted to TensorFlow Lite
+and quantized to INT8 precision:
+xq = round
+x
+s +z
+
+(17)
+The continuous output ˆyis algorithmically mapped to discrete commands:
+u=
+
+
+
+left,if ˆy <α
+forward,ifα≤ˆy <β
+right,if ˆy≥β
+(18)
+4 Experimental Results
+Precision, Recall, F1-Score, Accuracy, Macro Average, Weighted Average, and
+AUROC are parameters used to test classification efficacy for the stacked en-
+semble model.
+Precision = True Positives
+True Positives + False Positives (19)
+Recall = True Positives
+True Positives + False Negatives (20)
+F1-Score = 2× Precision×Recall
+Precision + Recall (21)
+Accuracy = True Positives + True Negatives
+Total (22)
+On the Test Set Accuracy, the model has shown robust performance as it
+achieved a score of 0.9427. The Test F1-score reached 0.9403, and the AUROC
+Score of the Test Set was at 0.975.
+T able 1.Classification Report of the Stacked Model
+Precision Recall F1-score Support
+0 0.96 0.93 0.94 83
+1 0.92 0.96 0.94 74
+Accuracy 0.94 157
+Macro avg 0.94 0.94 0.94 157
+Weighted avg 0.94 0.94 0.94 157
+4.1 Model Comparisons
+Random Forest (RF), XGBoost (XGB), and Gradient Boosting (GB) are used
+as base learners for the original proposed stacked model. A Logistic Regression
+classifier acts as the meta-learner. This achieved an AUC of 0.98.
+An alternate stacked model using XGB, RF, SVM, and AdaBoost yielded a
+marginally worse AUC of 0.95. A reduced complexity model utilizing XGBoost
+and Gradient Boosting with Logistic Regression yielded an AUC of 0.97.
+5 Conclusion
+This study showcased the ability of a stacked ensemble model built using Gra-
+dient Boosting, XGBoost and Random Forest to predict target outcomes with
+high accuracy (AUROC=0.98). Employing cross-validating and refining through
+hyperparameter tuning improved the performance of the model. The final meta-
+learner is logistic regression which synthesized the predicted outputs of the base
+models. This proposed methodology is able to efficiently utilize the strengths of
+each model to generate highly accurate predictions while effectively handling the
+complex nature of non-linear correlations within datasets.
+References
+1. Philip, E., Ebin, S., & Golluri, S. (2020). Implementation of an autonomous self-
+balancing robot using cascaded PID strategy.2020 International Conference on
+Computation, Automation and Robotics (ICCAR), 74-79.
+2. Dalwadi, N., Deb, D., Kothari, M., & Ozana, S. (2021). Disturbance Observer-
+Based Backstepping Control of Tail-Sitter UAVs.Actuators, 10(6), 119.
+3. Jia, H., Ding, R., Dong, K., Bai, S., & Chirarattananon, P. (2023). Quadrolltor:
+A Reconfigurable Quadrotor with Controlled Rolling and Turning.IEEE Robotics
+and Automation Letters, 8(7), 4052-4059.
+4. Matus-Vargas, A., Rodriguez-Gomez, G., & Martinez-Carranza, J. (2021). Ground
+effect on rotorcraft unmanned aerial vehicles: A review.Intelligent Service Robotics,
+14(1), 99–118.
+5. Qin, Y., Li, Y., Xu, W., & Zhang, F. (2020). Hybrid aerial-ground locomotion with
+a single passive wheel.2020 IEEE/RSJ International Conference on Intelligent
+Robots and Systems (IROS), 1371-1376.
+6. Yang, J., Zhu, Y., Zhang, L., Dong, Y., & Ding, Y. (2022). SytaB: A class of
+smooth-transition hybrid terrestrial/aerial bicopters.IEEE Robotics and Automa-
+tion Letters, 7(4), 9199-9206.
+7. Zhang, R., Lin, J., Yuze, W., et al. (2023). Model-based planning and control for
+terrestrial-aerial bimodal vehicles with passive wheels.IROS, 1070-1077.
+8. Kalantari, A., & Spenko, M. (2014). Modeling and performance assessment of the
+HyTAQ, a hybrid terrestrial/aerial quadrotor.IEEE Transactions on Robotics,
+30(5), 1278-1285.
+9. Kalantari, A., & Spenko, M. (2013). Design and experimental validation of HyTAQ,
+a hybrid terrestrial and aerial quadrotor.ICRA, 4445-4450.
+10. Morton, S., & Papanikolopoulos, N. (2017). A small hybrid ground-air vehicle
+concept.IROS, 5149–5154.
+11. David, N. B., & Zarrouk, D. (2021). Design and Analysis of FCSTAR, a Hybrid
+Flying and Climbing Sprawl Tuned Robot.IEEE Robotics and Automation Letters,
+6(4), 6188-6195.
+12. Meiri, N., & Zarrouk, D. (2019). Flying STAR, a hybrid crawling and flying sprawl
+tuned robot.ICRA, 5302-5308.
+13. Sugihara, K., et al. (2023). Design and control of a small humanoid equipped with
+flight unit and wheels for multimodal locomotion.IEEE Robotics and Automation
+Letters, 8(9), 5608-5615.
+14. Kim, K., et al. (2021). A bipedal walking robot that can fly, slackline, and skate-
+board.Science Robotics, 6(59).
+15. Shi, K., Jiang, Z., Ma, L., Qi, L., & Jin, M. (2024). MTABot: An efficient mor-
+phable terrestrial-aerial robot with two transformable wheels.IEEE Robotics and
+Automation Letters, 9(2), 1875-1882.
+16. Tan, Q., Zhang, X., Liu, H., et al. (2021). Multimodal dynamics analysis and con-
+trol for amphibious fly-drive vehicle.IEEE/ASME Transactions on Mechatronics,
+26(2), 621-632.
+17. Kalantari, A., et al. (2020). Drivocopter: A concept hybrid aerial/ground vehicle
+for long-endurance mobility.IEEE Aerospace Conference, 1–10.
+18. Cao, M., et al. (2023). DoubleBee: A hybrid aerial-ground robot with two active
+wheels.IROS, 6962-6969.
+19. Zhang, X., et al. (2023). Intelligent Amphibious Ground-Aerial Vehicles: State of
+the Art Technology for Future Transportation.IEEE Transactions on Intelligent
+Vehicles, 8(1), 970-987.
+20. Pavithra, S., et al. (2023). Drone-Based Weed And Disease Detection In Agricul-
+tural Fields To Maximize Crop Health Using a Yolov8 Approach.CICT, 1-6.
+21. Pavithra, S., et al. (2024). Design and Development of Smart Beach Debris Col-
+lection and Segregation System.CINS, 1-7.
