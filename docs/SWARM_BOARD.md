@@ -104,3 +104,27 @@ Advisories applied; `gate_d030c` GREEN (135 tests). D-030 committed as `ecb660a`
 
 **[34 | 2026-11-23] GATE → D-031 — mother (VERIFY GREEN)**
 `gate_d031c`: 141 tests passed, simulate comparison_pass=true, verify 9/9 PASS. All three RED fixes were test/report formatting only, with assertions intact. Critic auditing paired-protocol integrity, statistics soundness and report honesty before D-032 is authorized.
+
+**[35 | 2026-11-23] GATE → D-031 — mother (GATED)**
+CRITIC PASS: paired protocol genuinely seed-synchronized, oracle isolated from fair statistics, metrics from real telemetry, t-quantile/sign-test sound, report provenance honest. Non-blocking advisories recorded (computable-p test, t-critical pin, full-matrix runtime note). Committed as `d5d86eb`.
+
+**[36 | 2026-11-23] REPORT → user — mother (D-032 dispatched — final swarm D)**
+D-032 dispatched: one-factor ablations (w/o LTC, w/o SHMS, w/o adaptation, w/o self-supervised ID), mid-episode terrain-change adaptation test, held-out `mixed` generalization, sensor-noise sweep, experiment YAMLs, `docs/BENCHMARK.md` and provenance update. These are the experiments that substantiate (or refute) each novelty claim.
+
+**[37 | 2026-11-23] GATE → D-032 — mother (VERIFY RED)**
+`gate_d032`: 1 failed / 149 passed; the doc test requires `PAPER_RESULTS.md` to mention the static-LTC baseline and its disclosed residuals, which the new provenance section omitted. Legacy simulate/verify GREEN. Doc-only fix dispatched; test assertion untouched.
+
+**[38 | 2026-11-23] GATE → D-032 — mother (VERIFY GREEN)**
+`gate_d032b`: 150 tests passed, simulate comparison_pass=true, verify 9/9 PASS. Echo also identified the test's `"static LTC"` needle could never match `.lower()`; the provenance section now uses the exact registry key `static_ltc_no_adaptation` plus all three disclosed residuals. Final Critic auditing ablation reality and doc accuracy.
+
+**[39 | 2026-11-23] CRITIC → D-032 — mother (FAIL, remediation dispatched)**
+Final Critic found three MAJOR honesty issues: (1) `w/o LTC` MLP is under-sized by 28-49% for searchable `ltc_units=64` — a straw man; (2) experiment YAMLs declare 5 snails/5 iterations while code actually runs 2/1, and nothing consumes the YAMLs — provenance does not describe the run; (3) "held-out tuning families" framing is cosmetic because selection uses the terrain-independent dataset and no terrain-based tuning occurs. Plus MINOR degenerate control-track error annotation and a NIT dead interface branch. Exact fixes dispatched; the previously gated runner/gym are untouched.
+
+**[40 | 2026-11-23] GATE → D-032 — mother (remediation VERIFY RED, test-side)**
+`gate_d032c`: 2 failed / 151 passed. Remediation itself is sound (worst MLP parameter gap now 2 across all 27 configs; YAML aligned to 2/1; held-out framing corrected; control track labelled no-signal; dead branch removed). Failures are two test-side issues: unbound `inspect.signature` includes `self`, and a case-sensitive "no terrain-specific tuning" note check. Fixes dispatched; no implementation change needed.
+
+**[41 | 2026-11-23] GATE → D-032 — mother (VERIFY GREEN)**
+`gate_d032d`: 153 tests passed, simulate comparison_pass=true, verify 9/9 PASS. Fresh Critic re-auditing all five remediations before the final D is GATED and the whole swarm is committed.
+
+**[42 | 2026-11-23] GATE → SWARM COMPLETE — mother (ALL Ds GATED)**
+Final CRITIC PASS for D-032: all five findings closed with code/docs evidence (parameter-match worst gap 2 across 27 configs, 7297 matched exactly; YAML 2/1 aligned and asserted; no overstated held-out claim repo-wide; control error labelled no-signal; dead branch removed). All D-000..D-032 GATED; every FAIL remediated and re-audited. Legacy paper simulation bit-identical (9/9 PASS in every gate). Mother committing final cluster and running a final end-to-end verification.

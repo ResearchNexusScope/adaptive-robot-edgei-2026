@@ -1,0 +1,18 @@
+# Mid-episode terrain change adaptation probe. Configuration only, no results.
+name: adaptation_stress
+status: simulated_not_experimental
+families: [hills, soil]
+seeds: [301, 302, 303, 304]
+max_steps: 120
+change_steps: [40, 80]
+change_family_sequence: [soil, rubble]
+error_threshold: 0.05
+settle_window: 8
+with_control: true
+notes:
+  - hidden field is swapped mid-episode through gym._terrain
+  - planner start goal and path are never changed
+  - no global height soil array seed or family label enters observation or info
+  - error is absolute adapter bias minus self-supervised target
+  - speed is realized wheel travel per control period
+  - control track feeds a constant condition while the adapter still runs

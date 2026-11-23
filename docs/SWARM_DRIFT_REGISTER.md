@@ -103,7 +103,15 @@ oracle in fair statistics; DWA's scalar-LiDAR clearance limitation must be state
 pin `_t_critical_975` (df=1→12.706, df=2→4.303); record full-matrix runtime guidance (7 families x
 10 seeds x 7 methods at max_steps=1000 ≈ 490k steps) in D-032's `docs/BENCHMARK.md`; minor cosmetic
 `config_injection.injected` metadata when static LTC is excluded from the method list.
-| D-032 | Ablations + experiment configs + docs: w/o LTC, w/o SHMS, w/o online adaptation, w/o self-supervised ID; mid-episode terrain-change adaptation test; held-out terrain family generalization; sensor-noise sweep. Update docs/BENCHMARK.md and paper results provenance. | `src/adaptive_robot/bench/ablate.py` (new), `experiments/*.yaml` (new), `docs/BENCHMARK.md` (new), `docs/PAPER_RESULTS.md`, `tests/test_ablate.py` (new) | PENDING (authorized — D-031 GATED) |
+| D-032 | Ablations + experiment configs + docs: w/o LTC, w/o SHMS, w/o online adaptation, w/o self-supervised ID; mid-episode terrain-change adaptation test; held-out terrain family generalization; sensor-noise sweep. Update docs/BENCHMARK.md and paper results provenance. | `src/adaptive_robot/bench/ablate.py` (new), `experiments/*.yaml` (new), `docs/BENCHMARK.md` (new), `docs/PAPER_RESULTS.md`, `tests/test_ablate.py` (new) | GATED (remediation VERIFY `gate_d032d` GREEN, 153 tests; fresh CRITIC PASS) |
+
+## Swarm status: ALL Ds GATED (D-000 through D-032)
+
+Wave 0 infrastructure, Wave 1 terrain environment, Wave 2 online adaptation, and Wave 3 baselines +
+benchmark + ablations are all verified. Every D passed VERIFY and the read-only Critic gate; every
+FAIL was remediated and re-audited before being marked GATED. Mother committed each verified
+cluster. The legacy paper-target simulation remains bit-identical throughout (9/9 checks PASS in
+every gate run).
 | D-040 | Experiment configs, figures, ablation tables, docs | PENDING |
 
 ## Gate rules

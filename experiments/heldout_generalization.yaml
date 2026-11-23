@@ -1,0 +1,21 @@
+# Held-out terrain family generalization. Configuration only, no results.
+name: heldout_generalization
+status: simulated_not_experimental
+other_suite_families: [flat, hills, rubble, soil, steps, gate]
+heldout_family: mixed
+seeds: [401, 402, 403, 404, 405, 406, 407, 408, 409, 410]
+max_steps: 1000
+methods:
+  - proposed_adaptive
+  - pure_pursuit_geometric
+  - dwa_dynamic_window
+  - slope_costmap_nav2
+  - terp_elevation_attention
+  - static_ltc_no_adaptation
+notes:
+  - no terrain-specific tuning is performed anywhere in this pipeline
+  - architecture is selected on the terrain-independent data.py dataset
+  - adapter constants are fixed and controller weights are not retrained per family
+  - mixed is an additional designated evaluation family not a held back training split
+  - evaluation uses the unmodified BenchmarkRunner paired API on mixed only
+  - this is an evaluation probe not a learning curve result

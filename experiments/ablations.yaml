@@ -1,0 +1,29 @@
+# One-factor ablations of the proposed stack. Configuration only, no results.
+name: ablations
+status: simulated_not_experimental
+families: [flat, hills, rubble, soil, steps, gate]
+seeds: [201, 202, 203, 204, 205, 206, 207, 208, 209, 210]
+max_steps: 1000
+variants:
+  - full
+  - w/o online adaptation
+  - w/o SHMS
+  - w/o LTC
+  - w/o self-supervised ID
+architecture:
+  search: shms_legacy_space_excluding_default_sizes
+  num_snails: 2
+  iterations: 1
+  seed: 42
+  epochs: 2
+  samples_per_class: [24, 20]
+notes:
+  - python constant ARCHITECTURE_SETTINGS in bench/ablate.py governs execution
+  - this architecture block is a reproducibility manifest mirroring that constant
+  - tests assert the declared values equal the executed values
+  - full uses selected LTC real ID and online adaptation
+  - w/o online adaptation is the D-030 static LTC control reused honestly
+  - w/o SHMS injects the default ModelConfig instead of the selected sizes
+  - w/o LTC injects a real feed forward MLP matched on parameter count
+  - w/o self-supervised ID feeds a constant zero TerrainCondition to the adapter
+  - each variant changes exactly one factor and all telemetry comes from the gym

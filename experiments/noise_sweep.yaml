@@ -1,0 +1,20 @@
+# Sensor-noise sweep. Configuration only, no results.
+name: noise_sweep
+status: simulated_not_experimental
+families: [hills, soil]
+seeds: [501, 502, 503]
+max_steps: 300
+methods:
+  - proposed_adaptive
+  - static_ltc_no_adaptation
+grid:
+  - {lidar_noise: 0.0, odom_noise: 0.0, imu_noise: 0.0}
+  - {lidar_noise: 0.05, odom_noise: 0.035, imu_noise: 0.01}
+  - {lidar_noise: 0.15, odom_noise: 0.035, imu_noise: 0.05}
+  - {lidar_noise: 0.30, odom_noise: 0.10, imu_noise: 0.10}
+notes:
+  - grid values are SimConfig noise standard deviations
+  - lidar noise affects range readings and imu noise affects the tilt feature
+  - odom noise is declared in SimConfig but has no consumer in the simulator
+  - deltas are measured from real gym telemetry and never imputed
+  - odom grid rows are measured controls expected to stay unchanged

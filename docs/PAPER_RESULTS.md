@@ -98,3 +98,38 @@ effects; they must not be presented as experimental validation.
 
 The simulated numbers demonstrate that the *codebase* reproduces the paper's
 reported behaviour; they are not a substitute for hardware trials.
+
+## Provenance of benchmark results (D-032)
+
+The paired benchmark and ablation suite in `src/adaptive_robot/bench/`
+(`runner.py`, `report.py` and the new `ablate.py`) produces **new synthetic /
+emulated results** that are distinct from all of the above:
+
+- They are not the paper's reported targets in "Reported targets", and not the
+  camera-ready ensemble figures described in the discrepancy section.
+- They are not the legacy six-scenario emulation in the "Simulated outcome
+  (seed 42, six scenarios)" table. That table uses `SimulationRunner` and the
+  naive straight-line control; `bench/` uses `TerrainGym`, the paired
+  `(family, seed)` protocol, the named baseline suite and the privileged
+  oracle on a separate track.
+- They are not hardware, field or experimental data. Every machine-readable
+  payload from `bench/` is labelled `status: "simulated"` and
+  `not_experimental_data: true`.
+
+The D-032 analyses are: one-factor ablations (`full`, `w/o online adaptation`,
+`w/o SHMS`, `w/o LTC`, `w/o self-supervised ID`), a mid-episode terrain-change
+adaptation probe, an additional-family evaluation on the `mixed` family (no
+terrain-specific tuning is performed anywhere in this pipeline) and a
+sensor-noise sweep over `SimConfig` noise fields. The `w/o online adaptation`
+variant reuses the D-030 `static_ltc_no_adaptation` baseline unchanged: the same
+LTC network and `DriveController` path, with the online update disabled. Its
+disclosed residuals are retained and are the same ones documented in
+`docs/BENCHMARK.md`: noisy IMU tilt is used instead of the true body tilt, the
+single nearest LiDAR return is substituted for all three sector minima
+(symmetric nearest-return sector minima), and the wheel commands are re-clipped
+by the bounded `(speed, steering)` action interface. Any measured gap to this
+baseline is therefore not attributed solely to online adaptation. Declarative,
+results-free
+configurations live in `experiments/*.yaml`. The full protocol, metric
+definitions, disclosed baseline limitations and runtime guidance are in
+`docs/BENCHMARK.md`.

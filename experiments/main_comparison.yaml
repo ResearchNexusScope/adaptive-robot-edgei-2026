@@ -1,0 +1,20 @@
+# Main paired comparison. Configuration only, no results.
+# Status is a provenance label, not a measurement.
+name: main_comparison
+status: simulated_not_experimental
+families: [flat, hills, rubble, soil, steps, gate, mixed]
+seeds: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110]
+max_steps: 1000
+methods:
+  - proposed_adaptive
+  - pure_pursuit_geometric
+  - dwa_dynamic_window
+  - slope_costmap_nav2
+  - terp_elevation_attention
+  - static_ltc_no_adaptation
+  - oracle_terrain_upper_bound
+notes:
+  - one gym per family-seed cell reset before every method
+  - oracle is privileged and excluded from fair means wins and tests
+  - full matrix is about 490000 control steps at 7 families x 10 seeds x 7 methods
+  - use fewer families seeds and steps for quick verification
