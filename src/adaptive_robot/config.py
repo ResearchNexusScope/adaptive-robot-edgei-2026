@@ -122,6 +122,20 @@ class SimConfig:
     safety_distance: float = 0.50    # m; slow down and steer away below this
     lookahead: int = 4               # path waypoints for heading target
 
+    # --- Terrain-adaptive benchmark (swarm Phase 1+) -----------------------
+    # Defaults preserve the legacy two-dimensional paper_scenario behaviour.
+    terrain_family: str = "flat"     # flat|hills|rubble|soil|steps|mixed|gate
+    terrain_amplitude: float = 0.35  # m; height modulation scale for rough families
+    terrain_seed: int = 7            # seed offset for procedural terrain generation
+    terrain_patch_size: float = 0.6  # m; scale of roughness/soil patches
+    unknown_terrain: bool = False    # True hides terrain parameters from the planner
+    robot_mass: float = 12.0         # kg, Beetlebot-class four-wheel rover
+    gravity: float = 9.81            # m/s^2
+    rollover_tilt: float = 0.60      # rad (~34 deg); tip/rollover threshold
+    slip_gain: float = 1.60          # traction loss per unit slope x (1 - friction)
+    energy_scale: float = 1.00       # multiplier on the per-step energy model
+    condition_window: int = 8        # rolling window for self-supervised terrain ID
+
 
 @dataclass(frozen=True)
 class PaperTargets:
