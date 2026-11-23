@@ -4,11 +4,13 @@ Every test drives the real TerrainGym with tiny episodes. No pytest run of the
 mother's suite is needed here; these tests are written for the central verifier.
 They check determinism, report provenance, fair/privileged separation, withheld
 p-values, config injection and that reported measurements match direct runs.
+D-043 adds one info-key whitelist check for the four public A* path scalars.
 """
 
 from __future__ import annotations
 
 import json
+import math
 
 import pytest
 
@@ -26,6 +28,9 @@ from adaptive_robot.sim.gym import TerrainGym
 
 FAMILIES = ("flat", "hills")
 SEEDS = (11, 12)
+# D-043: benchmark-facing info contract. Baselines (D-044) will consume these
+# four finite scalars to steer toward the public occupancy-grid A* waypoint.
+_PATH_TARGET_INFO_KEYS = ("pose_x", "pose_y", "path_target_x", "path_target_y")
 METHODS = (
     PROPOSED_METHOD,
     "pure_pursuit_geometric",
@@ -212,3 +217,23 @@ def test_reported_metrics_match_direct_gym_telemetry():
     assert row["final_condition_roughness"] == pytest.approx(
         info["condition"]["roughness"], abs=1e-12
     )
+
+
+def test_gym_info_whitelist_exposes_public_path_targets():
+    """D-043: the benchmark-visible info whitelist carries four A* scalars."""
+
+    gym = TerrainGym(_config(), "hills")
+    gym.reset(seed=11, family="hills")
+    _obs, _reward, _terminated, _truncated, info = gym.step((0.2, 0.0))
+
+    for key in _PATH_TARGET_INFO_KEYS:
+        assert key in info
+        value = info[key]
+        assert isinstance(value, float) and not isinstance(value, bool)
+        assert math.isfinite(value)
+        lowered = key.lower()
+        for token in (
+            "seed", "height", "soil", "gap", "array", "amplitude", "patch",
+            "resolution", "grid", "param", "family", "terrain_seed", "generation",
+        ):
+            assert token not in lowered, "info leaks %r through %r" % (token, key)

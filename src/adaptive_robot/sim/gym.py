@@ -29,10 +29,13 @@ Observation layout (flat float vector, length 19)
 
 The TerrainCondition is carried in the observation and info AND fed into the
 controller (D-021). The gym holds one bounded OnlineTerrainAdapter per episode;
-on every control step the current condition and that adapter are injected into
-DriveController.compute via the action-controller wrapper. The adapter's
-positive slow-down demand is applied there with a negative sign to speed, so
-riskier terrain lowers commanded wheel RPM. The observation layout is unchanged.
+on every ``action=None`` control step the current condition and that adapter are
+injected into DriveController.compute via the action-controller wrapper. The
+adapter's positive slow-down demand is applied there with a negative sign to
+speed, so riskier terrain lowers commanded wheel RPM. External-action steps
+(D-043) use the same controller and safety layer but pass no condition/adapter,
+so comparators receive no learned terrain bias. The observation layout is
+unchanged.
 
 Reward formula (per control step)
 ---------------------------------
@@ -51,9 +54,18 @@ Action semantics
 ----------------
 ``step(action=None)`` drives with the same NumpyLTCNet + DriveController
 pipeline used by ``runner.SimulationRunner``. A supplied
-``action = (target_speed, steering)`` is an override: a thin controller wrapper
-converts those two scalars into differential wheel RPMs via the real wheel
-kinematics, without touching Beetlebot or DriveController.
+``action = (target_speed, steering)`` is an override of that pipeline's HIGH-LEVEL
+speed/steering only. Since D-043 it is routed through the very same
+DriveController (with the adaptive flag on and condition/adapter disabled), so
+every external-action comparator gets the identical LiDAR obstacle-avoidance
+layer, balance mode and motor clipping as the proposed method. No wheel RPMs
+are computed in the wrapper.
+
+The info dict exposes the current pose plus the lookahead target on the
+occupancy-grid A* path as four finite scalars (``pose_x``, ``pose_y``,
+``path_target_x``, ``path_target_y``). That path is planned from the public
+world occupancy grid only; it contains no hidden terrain height/soil samples,
+seed or gap parameter.
 """
 
 from __future__ import annotations
@@ -98,9 +110,13 @@ def _stream(seed: int, tag: int) -> np.random.Generator:
 class _ActionController:
     """Controller wrapper that honours an optional (speed, steering) override.
 
-    With no action it delegates verbatim to the real DriveController. With an
-    action it converts the commanded speed/steering into wheel RPMs using the
-    same kinematics Beetlebot applies when turning wheel RPMs into motion.
+    With no action it delegates verbatim to the real DriveController, injecting
+    the current TerrainCondition and this episode's adapter (D-021). Since
+    D-043, an action also delegates to the real DriveController: it supplies
+    the two scalar overrides with ``adaptive=True`` and ``condition=None`` /
+    ``adapter=None``. The comparator therefore receives the full safety layer
+    but no online-learned terrain bias. The wrapper never computes wheel RPMs
+    itself and never fabricates a command label.
     """
 
     def __init__(
@@ -131,32 +147,19 @@ class _ActionController:
             return self.delegate.compute(**kwargs)
 
         speed, steering = self.action
-        cfg = self.config
-        rpm_scale = (2.0 * math.pi / 60.0) * cfg.wheel_radius  # m/s per RPM
-        if rpm_scale <= 0.0:
-            rpm_scale = 1e-9
-
-        target_speed = float(np.clip(speed, -cfg.max_speed, cfg.max_speed))
-        max_yaw_rate = 2.0 * cfg.max_speed / max(cfg.wheel_base, 1e-9)
-        yaw_rate = float(np.clip(steering, -1.0, 1.0)) * max_yaw_rate
-
-        v_left = target_speed - 0.5 * yaw_rate * cfg.wheel_base
-        v_right = target_speed + 0.5 * yaw_rate * cfg.wheel_base
-        left_rpm = v_left / rpm_scale
-        right_rpm = v_right / rpm_scale
-
-        if steering < -0.05:
-            command = "left"
-        elif steering > 0.05:
-            command = "right"
-        else:
-            command = "forward"
-        return WheelCommands(
-            left_rpm=left_rpm,
-            right_rpm=right_rpm,
-            mode="manual",
-            correction=float(np.clip(steering, -1.0, 1.0)),
-            command=command,
+        # The delegate owns every control decision, including motor limits and
+        # LiDAR avoidance. Drop any pre-existing override/adapter keys so the
+        # explicit D-043 arguments below are unambiguous and cannot collide.
+        kwargs = dict(kwargs)
+        for key in ("adaptive", "condition", "adapter", "speed_override", "steering_override"):
+            kwargs.pop(key, None)
+        return self.delegate.compute(
+            **kwargs,
+            speed_override=float(speed),
+            steering_override=float(steering),
+            adaptive=True,
+            condition=None,
+            adapter=None,
         )
 
 
@@ -347,9 +350,11 @@ class TerrainGym:
         )
 
         if action is not None:
-            # A manual override bypasses DriveController, so advance this
-            # episode's adapter here to keep its bias current in info. On the
-            # default LTC path DriveController.compute already did the update.
+            # D-043: the action path calls DriveController.compute with
+            # condition=None/adapter=None, so the adapter is not updated there.
+            # Advance it here for TELEMETRY ONLY so info["adapter_bias"] stays
+            # current. It never feeds back into the comparator's wheel commands.
+            # On the default LTC path DriveController.compute did the update.
             if self.terrain_id is not None and self._adapter is not None:
                 self._adapter.update_from_target(self.terrain_id.condition)
 
@@ -455,6 +460,13 @@ class TerrainGym:
         pitch: float,
     ) -> Info:
         assert self._bot is not None
+        assert self._path is not None and len(self._path) > 0, "call reset() first"
+        # D-043: these four scalars are derived from the occupancy-grid A* path
+        # planned by plan_path(world) and the robot's own pose. They are NOT
+        # sampled from the hidden TerrainField: no height/soil arrays, seeds or
+        # generation parameters cross this boundary.
+        target_index = min(self._bot.path_index + self._cfg.lookahead, len(self._path) - 1)
+        target_x, target_y = self._path[target_index]
         condition: TerrainCondition | None = (
             self.terrain_id.condition if self.terrain_id is not None else None
         )
@@ -472,6 +484,10 @@ class TerrainGym:
             "goal_distance": float(goal_distance),
             "reached_goal": bool(self._bot.reached_goal),
             "command": str(record.get("command", "hold")),
+            "pose_x": float(self._bot.pose.x),
+            "pose_y": float(self._bot.pose.y),
+            "path_target_x": float(target_x),
+            "path_target_y": float(target_y),
             "condition": asdict(condition) if condition is not None else {},
             # D-021: current (post-update) slow-down demand as a bounded scalar.
             "adapter_bias": self._adapter.bias(condition) if (

@@ -3,12 +3,20 @@
 A* planning belongs to :mod:`sim.planner` and TerrainGym; these controllers
 are pure pursuit and dynamic-window tracking only, not A* implementations.
 
+Since D-044 both controllers steer toward the gym's lookahead A* waypoint via
+the heading error in observation[1] (the sensor's error to that same waypoint);
+the four exposed scalars (``pose_x``, ``pose_y``, ``path_target_x``,
+``path_target_y``) supply lookahead distance and pose telemetry only. That path
+is planned on the PUBLIC occupancy grid; it is NOT hidden terrain data and is
+available to every method equally. The goal bearing (obs[15]) is kept only for
+progress/scoring. Driving straight at the goal used to pin both controllers
+against the 0.6 m gate.
+
 Both controllers consume ONLY the 19-float observation and the whitelisted
-info. The gym's info dict does not expose the planned path or the individual
-LiDAR sector minima, so the pure pursuit controller uses the documented
-goal-directed geometric fallback (the same sensor budget), and the dynamic
-window approach reconstructs a single nearest-obstacle point from the observed
-minimum LiDAR range rather than inventing sector data.
+info. The individual LiDAR sector minima are not exposed, so the dynamic window
+approach reconstructs a single nearest-obstacle point from the observed minimum
+LiDAR range rather than inventing sector data; D-043 routes the resulting
+override through the shared DriveController safety layer.
 """
 
 from __future__ import annotations
@@ -25,12 +33,14 @@ from . import (
     DEFAULT_OMEGA_MAX,
     DEFAULT_SAFETY_DISTANCE,
     as_action,
+    path_heading_error,
+    path_waypoint_distance,
     wrap_angle,
 )
 
 
 class APurePursuitBaseline(Baseline):
-    """Geometric pure-pursuit tracker (observation-only fallback).
+    """Geometric pure-pursuit tracker on the public A* waypoint.
 
     Algorithm
     ---------
@@ -38,16 +48,18 @@ class APurePursuitBaseline(Baseline):
     circular arc that reaches it, with curvature kappa = 2*y/L^2 where y is the
     lateral offset of the lookahead point and L the lookahead distance.
 
-    Contract note
-    -------------
-    ``TerrainGym._build_info`` does NOT expose the A* waypoint list (and the
-    plan is private). Consequently this baseline uses the documented
-    goal-directed geometric controller: the bearing to the goal comes from
-    observation[15], the cross-track error from observation[0], and clearance
-    from the single minimum LiDAR range in observation[4]. It is still a real
-    pure-pursuit curvature law, not a straight-line straw man. Speed is
-    scaled by observed roughness/slip and by a conservative braking distance
-    to the measured nearest return.
+    Contract note (D-044)
+    ---------------------
+    ``TerrainGym._build_info`` exposes the CURRENT lookahead A* waypoint as four
+    finite scalars (``pose_x``, ``pose_y``, ``path_target_x``, ``path_target_y``),
+    used here for the real lookahead distance. The waypoint comes from the
+    occupancy-grid plan computed by :mod:`sim.planner`; it is NOT hidden terrain
+    data and is given to every method equally. The steering target is the heading
+    error to that waypoint already present in observation[1]
+    (:func:`path_heading_error`), not the goal bearing from observation[15].
+    Cross-track error comes from observation[0] and clearance from the single
+    minimum LiDAR range in observation[4]. Speed is scaled by observed
+    roughness/slip and by a conservative braking distance to the nearest return.
 
     Citation
     --------
@@ -56,7 +68,7 @@ class APurePursuitBaseline(Baseline):
     """
 
     name = "pure_pursuit_geometric"
-    algorithm = "Pure pursuit curvature toward the gym planner's A* goal endpoint (Coulter 1992); this controller runs no A* itself because the waypoint list is not in info"
+    algorithm = "Pure pursuit curvature toward the public occupancy-grid A* waypoint (Coulter 1992); no A* runs here, the gym publishes the target"
     citation = "Coulter 1992, CMU-RI-TR-92-01 (pure pursuit only; A* is owned by sim.planner, not this baseline)"
 
     def __init__(
@@ -81,20 +93,25 @@ class APurePursuitBaseline(Baseline):
         observation: Any,
         info: Optional[Mapping[str, Any]] = None,
     ) -> Tuple[float, float]:
-        state, _public = self._observe(observation, info)
+        state, public = self._observe(observation, info)
 
-        # Pure-pursuit geometry in real units.
+        # D-044: steer toward the public A* waypoint, not the goal endpoint.
+        # alpha is the heading error to that waypoint (see path_heading_error).
+        alpha = path_heading_error(state)
+        measured = path_waypoint_distance(public)
         lookahead = float(
             np.clip(
-                self.lookahead_min + self.lookahead_gain * self.max_speed,
+                measured
+                if measured is not None
+                else self.lookahead_min + self.lookahead_gain * self.max_speed,
                 0.30,
                 1.20,
             )
         )
-        alpha = wrap_angle(state["heading_to_goal"])
+        # Pure-pursuit geometry in real units, anchored on the waypoint.
         lateral = lookahead * math.sin(alpha) + self.cte_gain * state["path_error"]
         curvature = 2.0 * lateral / (lookahead * lookahead)
-        steering = curvature / self.curvature_max + 0.25 * alpha
+        steering = curvature / self.curvature_max + 0.9 * alpha
 
         # Fixed safety reflex from measured clearance. Without sector minima in
         # the observation contract the controller brakes instead of guessing a
@@ -119,9 +136,15 @@ class DWABaseline(Baseline):
     actuator limits, a fixed grid of (v, omega) candidates is simulated as
     circular arcs, and each arc is scored with three real terms:
 
-        progress = v * cos(predicted heading error to goal)
+        progress = v * cos(predicted heading error to A* waypoint)
         clearance = minimum distance from the arc to the nearest return
         effort/risk = small speed preference minus a roughness penalty
+
+    Since D-044 the alignment target is the heading error to the gym's public
+    occupancy-grid A* waypoint from observation[1], NOT the goal endpoint; that
+    shared target is what lets DWA thread the 0.6 m gate. The exposed waypoint
+    scalars supply distance/pose telemetry only. The goal bearing (obs[15]) is
+    no longer used for steering.
 
     The nearest obstacle is placed on the forward axis at the measured minimum
     LiDAR range. This is a conservative interpretation of the single scalar
@@ -136,7 +159,7 @@ class DWABaseline(Baseline):
     """
 
     name = "dwa_dynamic_window"
-    algorithm = "Dynamic Window Approach: velocity grid, arc simulation, clearance + goal scoring"
+    algorithm = "Dynamic Window Approach: velocity grid, arc simulation, clearance + public A* waypoint scoring"
     citation = "Fox, Burgard & Thrun 1997, IEEE Robotics & Automation Magazine 4(1):23-33"
 
     def __init__(
@@ -185,7 +208,8 @@ class DWABaseline(Baseline):
     ) -> Tuple[float, float]:
         state, _public = self._observe(observation, info)
 
-        alpha = wrap_angle(state["heading_to_goal"])
+        # D-044: align the arc scoring with the public A* waypoint, not the goal.
+        alpha = path_heading_error(state)
         roughness = float(np.clip(state["roughness"], 0.0, 1.0))
         # Rough ground shrinks the admissible speed band (a real DWA constraint
         # intersection) before any candidate is scored.

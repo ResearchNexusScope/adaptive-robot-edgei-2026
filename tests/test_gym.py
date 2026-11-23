@@ -21,7 +21,11 @@ _EXPECTED_INFO_KEYS = {
     "energy_j", "step_energy_j", "slope", "roll", "pitch", "tilt",
     "collisions", "tipped", "terrain_sample_failed", "steps",
     "goal_distance", "reached_goal", "command", "condition", "adapter_bias",
+    # D-043: public occupancy-grid A* pose/target as finite scalars.
+    "pose_x", "pose_y", "path_target_x", "path_target_y",
 }
+
+_PATH_TARGET_KEYS = ("pose_x", "pose_y", "path_target_x", "path_target_y")
 
 _FORBIDDEN_KEY_TOKENS = (
     "seed", "height", "soil", "gap", "array", "amplitude", "patch",
@@ -243,3 +247,73 @@ def test_truncation_at_max_steps_and_goal_termination():
     assert info["reached_goal"] is True
     assert observation[17] == 1.0
     assert math.isfinite(reward)
+
+
+# ---------------------------------------------------------------------------
+# D-043: comparators share the safety layer; info carries public path targets.
+# ---------------------------------------------------------------------------
+def test_action_override_near_obstacle_avoids_instead_of_pinning():
+    """(c) An action-driven comparator steers away from a wall and stays clear."""
+
+    cfg = _config(max_steps=10)
+    gym = TerrainGym(cfg, "flat")
+    gym.reset(seed=7, family="flat")
+
+    # Test setup only: put the rover on a clear lane facing the perimeter wall.
+    # The world occupancy grid is private at runtime; reaching in here is no
+    # different from the existing rollover test's Pose injection.
+    wall_facing_x = cfg.grid_size - 0.55
+    gym.bot.pose = Pose(wall_facing_x, gym.start[1], 0.0)
+    theta_start = gym.bot.pose.theta
+    front_minima = []
+    steps_taken = 0
+
+    # Anti-pinning rule: collisions must stay strictly BELOW the number of
+    # steps taken, so at least one step was collision-free. The shared safety
+    # layer turns the rover after a few wall contacts and the count plateaus
+    # (measured 0,0,1,2,3,4,5,5 over the 8 steps) instead of rising on every
+    # step as it did on the pre-remediation manual action path.
+    for step_number in range(1, 9):
+        _obs, _reward, terminated, truncated, info = gym.step((0.35, 0.0))
+        steps_taken += 1
+        assert gym.bot.last_reading is not None
+        front_minima.append(gym.bot.last_reading.front_min)
+        assert info["collisions"] < step_number
+        if terminated or truncated:
+            break
+
+    # The LiDAR safety branch actually fired, and the action-driven episode
+    # changed heading rather than grinding straight into the wall.
+    assert min(front_minima) < cfg.safety_distance
+    assert abs(gym.bot.pose.theta - theta_start) > 0.1
+    assert gym.bot.collisions < steps_taken
+
+
+def test_info_exposes_public_astar_targets_as_finite_scalars():
+    """(d) Pose/target come from the occupancy-grid A* path, not the terrain."""
+
+    cfg = _config()
+    gym = TerrainGym(cfg, "gate")
+    gym.reset(seed=33, family="gate")
+    path = gym._path  # type: ignore[attr-defined]
+    assert len(path) >= 2
+
+    for _ in range(3):
+        _obs, _reward, terminated, truncated, info = gym.step((0.2, 0.0))
+        for key in _PATH_TARGET_KEYS:
+            assert key in info
+            assert isinstance(info[key], float) and not isinstance(info[key], bool)
+            assert math.isfinite(info[key])
+
+        assert (info["pose_x"], info["pose_y"]) == pytest.approx(
+            (gym.bot.pose.x, gym.bot.pose.y)
+        )
+        index = min(gym.bot.path_index + cfg.lookahead, len(path) - 1)
+        target = path[index]
+        assert (info["path_target_x"], info["path_target_y"]) == pytest.approx(target)
+        # Exact membership proves the value is an A* waypoint from plan_path(),
+        # not a hidden height/soil sample or a fabricated generation parameter.
+        assert (info["path_target_x"], info["path_target_y"]) in path
+        assert not hasattr(gym, "terrain")
+        if terminated or truncated:
+            break

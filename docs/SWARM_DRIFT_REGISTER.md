@@ -110,7 +110,20 @@ pin `_t_critical_975` (df=1→12.706, df=2→4.303); record full-matrix runtime 
 | D-ID | Expectation | Files | Status |
 | --- | --- | --- | --- |
 | D-040 | Add a `benchmark` CLI subcommand that runs the real paired `BenchmarkRunner` and writes JSON + Markdown reports to a chosen output directory; deterministic, no fabricated values, with runtime tests. | `src/adaptive_robot/cli.py`, `tests/test_cli_bench.py` (new) | GATED (remediation VERIFY `gate_d040b` GREEN, 159 tests; CRITIC PASS) |
-| D-041 | MOTHER-RUN experiment: execute the real benchmark (3 terrain families x 5 paired seeds x 7 methods x 200 steps) and save the machine-readable + Markdown reports under `runs/benchmark/`. Critic audits the produced report for honesty (simulated status, oracle separation, no invented numbers). | `runs/benchmark/*` (generated, gitignored) | PENDING (blocked until D-040 GATED) |
+| D-041 | MOTHER-RUN experiment: execute the real benchmark (3 terrain families x 5 paired seeds x 7 methods, 1800 steps) and save the machine-readable + Markdown reports under `runs/benchmark/`. Critic audits the produced report for honesty (simulated status, oracle separation, no invented numbers). | `runs/benchmark/*` (generated, gitignored) | FAILED (CRITIC: comparator path confounded; all fair baselines AND oracle pinned with ~1600 collisions) — REMEDIATION WAVE OPEN |
+
+## Wave 4 remediation — fair comparator path (2026-11-24)
+
+| D-ID | Expectation | Files | Status |
+| --- | --- | --- | --- |
+| D-043 | Give every external-action comparator the SAME low-level controller and obstacle-avoidance layer as the proposed method: add optional speed/steering overrides to `DriveController.compute`, route `_ActionController`'s action path through it (full safety, no adapter bias), and expose path-following targets as scalar info fields. Legacy `action=None` path unchanged. | `src/adaptive_robot/sim/controller.py`, `src/adaptive_robot/sim/gym.py`, `tests/test_controller_adaptive.py`, `tests/test_gym.py`, `tests/test_bench.py` (info whitelist) | GATED (coupled VERIFY `gate_d043_d044c` GREEN, 176 tests; CRITIC PASS) |
+| D-044 | Make all baselines steer toward the exposed A* path waypoint (not directly at the goal) so they can traverse the narrow gate, and add comparator-sanity tests proving each baseline makes real forward progress instead of being pinned. | `src/adaptive_robot/baselines/*.py`, `tests/test_baselines.py` | GATED (VERIFY `gate_d044b` GREEN, 176 tests; fresh CRITIC PASS) |
+
+**Wave 4 remediation outcome:** all comparators now share the identical `DriveController` low-level
+safety layer and the same occupancy-grid A* path information (via `obs[1]`); only the high-level
+policy differs. The false "steer from info scalars" mechanism claim was removed; the scalars are
+honestly documented as lookahead-distance/pose telemetry. Oracle remains privileged via terrain
+sampling for speed only and excluded from fair statistics. Fair enough to re-run D-041.
 | D-042 | Write `docs/RESULTS.md` interpreting the ACTUAL numbers produced by D-041: what each metric means, what the comparisons support and do not support, limitations, and how to reproduce. No overstated novelty claims. | `docs/RESULTS.md` (new), `README.md` (pointer only) | PENDING (blocked until D-041 GATED) |
 
 ## Swarm status: Wave 1-3 ALL Ds GATED (D-000 through D-032)

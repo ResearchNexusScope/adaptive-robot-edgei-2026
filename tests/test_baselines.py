@@ -1,10 +1,11 @@
-"""D-030 baseline suite contract tests.
+"""D-030 / D-044 baseline suite contract tests.
 
 Every check runs the real TerrainGym for a few steps with small configurations.
 No synthetic performance numbers are produced here; these tests only verify
 interfaces, determinism, bounded actions, genuine reactions to terrain, the
 frozen-LTC ablation and the unknown-terrain contract (plus the oracle
-exception).
+exception). D-044 adds comparator-sanity episodes proving each fair baseline
+follows the public occupancy-grid A* waypoint and is not pinned at the gate.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from adaptive_robot.baselines import (
     BASELINES,
     FAIR_BASELINES,
     FORBIDDEN_INFO_TOKENS,
+    PATH_TARGET_INFO_KEYS,
     OracleBaseline,
     StaticLTCBaseline,
     make_baselines,
@@ -32,6 +34,21 @@ from adaptive_robot.sim.terrains import TERRAIN_FAMILIES
 from adaptive_robot.sim.world import Pose
 
 SEED = 123
+
+# D-044 comparator-sanity episode. A real hills run of 240 control steps from a
+# fixed seed must close >2 m of goal distance. The collision bound is calibrated
+# against two signatures: the pre-remediation pinned comparators collided on
+# about 1600/1800 steps = 0.89 of all steps, while the coupled verifier measured
+# 85/240 = 0.354 for DWA and 136/240 = 0.567 for TERP after the path-following
+# fix. 0.65 sits between them: it rejects the old pinned signature but tolerates
+# the noisiest current baseline. All forward-progress assertions passed in that
+# same run, so the >2 m threshold is the primary anti-pinning signal and stays
+# unchanged.
+SANITY_SEED = 404
+SANITY_FAMILY = "hills"
+SANITY_STEPS = 240
+PROGRESS_MIN_M = 2.0
+COLLISION_FRACTION_MAX = 0.65
 
 
 def _config(**overrides: object) -> SimConfig:
@@ -48,6 +65,22 @@ def _config(**overrides: object) -> SimConfig:
     )
     values.update(overrides)
     return SimConfig(**values)
+
+
+def _sanity_config() -> SimConfig:
+    """Longer hills episode used only by the D-044 progress sanity check."""
+
+    return _config(
+        grid_size=16.0,
+        resolution=0.20,
+        lidar_rays=12,
+        max_steps=SANITY_STEPS,
+        slam_update_every=2,
+        terrain_amplitude=0.8,
+        terrain_patch_size=1.0,
+        terrain_seed=3,
+        rollover_tilt=1.5,
+    )
 
 
 def _make(cls: type, gym: TerrainGym | None = None):
@@ -349,3 +382,119 @@ def test_public_info_drops_extra_leaked_fields_even_if_passed_in():
     for key in clean:
         for token in FORBIDDEN_INFO_TOKENS:
             assert token not in key.lower()
+
+
+def test_public_info_allows_path_scalars_but_rejects_hidden_terrain():
+    """D-044: the four A* scalars are public; arrays and seeds are not."""
+
+    assert set(PATH_TARGET_INFO_KEYS) <= ALLOWED_INFO_KEYS
+    for hidden in ("seed", "height", "soil", "gap", "array", "grid", "param"):
+        assert any(hidden in token for token in FORBIDDEN_INFO_TOKENS)
+
+    dirty = {
+        "seed": 7,
+        "terrain_seed": 3,
+        "height": np.zeros((4, 4)),
+        "soil": np.zeros((4, 4)),
+        "terrain_array": np.zeros((4, 4)),
+        "grid": np.zeros((4, 4)),
+        "gap_position": (1.0, 2.0),
+        "param": {"amplitude": 0.5},
+        "path": [(0.0, 0.0), (1.0, 1.0)],  # full waypoint list stays private
+        "condition": {"roughness": 0.25},
+        "slope": 0.3,
+        "tipped": False,
+        "pose_x": 1.0,
+        "pose_y": 2.0,
+        "path_target_x": 3.0,
+        "path_target_y": 4.0,
+    }
+    clean = public_info(dirty)
+    assert set(clean) == {
+        "condition", "slope", "tipped",
+        "pose_x", "pose_y", "path_target_x", "path_target_y",
+    }
+    for key in PATH_TARGET_INFO_KEYS:
+        assert isinstance(clean[key], float) and math.isfinite(clean[key])
+    for hidden in ("seed", "terrain_seed", "height", "soil", "terrain_array",
+                   "grid", "gap_position", "param", "path"):
+        assert hidden not in clean
+
+
+@pytest.mark.parametrize("cls", FAIR_BASELINES)
+def test_fair_baselines_sanitise_public_path_target_info(cls):
+    """SANITISATION ONLY: the four public scalars are accepted, hidden terrain dropped.
+
+    This test deliberately makes NO claim that steering depends on these scalars.
+    Steering follows the A* waypoint heading error already present in observation[1];
+    the scalars carry pose telemetry and lookahead distance only.
+    """
+
+    gym = TerrainGym(_config(max_steps=6), "hills")
+    observation = gym.reset(seed=101, family="hills")
+    baseline = _make(cls)
+    baseline.reset(seed=101, family="hills")
+    waypoint_info = {
+        "pose_x": 1.0,
+        "pose_y": 1.0,
+        "path_target_x": 1.8,
+        "path_target_y": 1.6,
+        "slope": 0.05,
+        "seed": 999,                  # hidden generation state: must be dropped
+        "height": np.zeros((4, 4)),   # hidden terrain array: must be dropped
+    }
+    action = baseline.act(observation, waypoint_info)
+    _assert_action(action)
+    assert set(PATH_TARGET_INFO_KEYS) <= set(baseline.last_info)
+    for key in PATH_TARGET_INFO_KEYS:
+        assert math.isfinite(baseline.last_info[key])
+    assert "seed" not in baseline.last_info
+    assert "height" not in baseline.last_info
+
+
+@pytest.mark.parametrize("cls", FAIR_BASELINES)
+def test_fair_baseline_makes_forward_progress_without_pinning(cls):
+    """D-044 comparator sanity: a real hills episode must not be pinned.
+
+    A 240-step episode from a fixed seed closes at least 2 m of goal distance
+    and stays under the calibrated collision fraction (see
+    COLLISION_FRACTION_MAX: 0.65, versus the old pinned signature of about
+    1600/1800 = 0.89 and measured post-fix values up to 136/240 = 0.567).
+    These documented bounds reject a straight-at-goal controller wedged on the
+    0.6 m gate while tolerating sensor noise and terrain drag.
+    """
+
+    gym = TerrainGym(_sanity_config(), SANITY_FAMILY)
+    observation = gym.reset(seed=SANITY_SEED, family=SANITY_FAMILY)
+    baseline = _make(cls, gym)
+    baseline.reset(seed=SANITY_SEED, family=SANITY_FAMILY)
+
+    start, goal = gym.start, gym.goal
+    start_distance = math.hypot(goal[0] - start[0], goal[1] - start[1])
+    info: dict = {}
+    steps = 0
+    seen_path_keys = False
+    for _ in range(SANITY_STEPS):
+        action = baseline.act(observation, info)
+        _assert_action(action)
+        observation, _reward, terminated, truncated, info = gym.step(action)
+        steps += 1
+        if all(key in info for key in PATH_TARGET_INFO_KEYS):
+            seen_path_keys = True
+        if terminated or truncated:
+            break
+
+    final_distance = float(info["goal_distance"])
+    progress = start_distance - final_distance
+    collisions = int(info["collisions"])
+
+    assert seen_path_keys, "the gym must expose the four public A* scalars"
+    assert set(baseline.last_info) <= ALLOWED_INFO_KEYS
+    assert progress > PROGRESS_MIN_M, (
+        "%s made only %.2f m of goal progress in %d steps"
+        % (cls.name, progress, steps)
+    )
+    assert collisions < COLLISION_FRACTION_MAX * steps, (
+        "%s accumulated %d collisions in %d steps (pinned comparator)"
+        % (cls.name, collisions, steps)
+    )

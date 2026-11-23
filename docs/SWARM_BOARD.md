@@ -136,4 +136,28 @@ Final CRITIC PASS for D-032: all five findings closed with code/docs evidence (p
 User asked to actually run the comparison as a new swarm wave. Wave 4 defined: D-040 CLI wiring, D-041 mother-run real benchmark (3 families x 5 seeds x 7 methods x 200 steps) with Critic audit of the report, D-042 honest results documentation.
 
 **[45 | 2026-11-24] GATE → D-040 — mother (GATED)**
-`gate_d040` RED (3 tests: one explicit seed with default episodes=5 — CLI correctly rejected). Echo fixed the test fixtures only; `gate_d040b` GREEN (159 tests), CRITIC PASS. CLI forwards all flags, copies every printed number from BenchmarkResult, error path writes no report, lazy import keeps heavy deps out of base CLI. Advisory: oracle-only runs silently produce an empty fair table; stale reports survive failed runs. D-040 GATED; mother about to run the real benchmark.
+`gate_d040` RED (3 tests: one explicit seed with default episodes=5 — CLI correctly rejected). Echo fixed the test fixtures only; `gate_d040b` GREEN (159 tests), CRITIC PASS. CLI forwards all flags, copies every printed number from BenchmarkResult, error path writes no report, lazy import keeps heavy deps out of base CLI. Advisory: oracle-only runs silently produce an empty fair table; stale reports survive failed runs. D-040 GATED and committed as `ee919ed`.
+
+**[46 | 2026-11-24] REPORT → D-041 — mother (first run degenerate, re-running)**
+The 3x5x7 run at `max_steps=200` produced 105 episodes with NO goal reached by ANY method (final goal distance ~24 m vs ~30 m start). A 200-step budget is physically insufficient for a 24 m arena at 0.055 m/step; the legacy simulation needs ~800. This is not a method comparison, so it will be discarded. Re-running with `max_steps=900` (94,500 steps total).
+
+**[47 | 2026-11-24] REPORT → D-041 — mother (budget diagnosed, final run in progress)**
+The 900-step run also scored 0 success for every method: the proposed method travelled 19.6 m of 30.4 m, baselines ~7 m. A single-episode diagnostic at `max_steps=1800` reached the goal with success=1.0 / SPL=0.883, confirming the real budget needed. Final run: 3 families x 5 seeds x 7 methods x 1800 steps (189,000 steps), in progress. Both earlier degenerate reports are superseded and will not be used in the results doc.
+
+**[48 | 2026-11-24] CRITIC → D-041 — mother (FAIL: confounded comparator)**
+The 1800-step run is numerically honest but scientifically invalid as a superiority claim: all five fair baselines AND the privileged oracle are pinned at ~2-8 m with ~1600 collisions, while only `action=None` navigates. Root cause found by mother: `_ActionController`'s action path bypasses `DriveController.compute` entirely, so comparators get NO LiDAR obstacle-avoidance layer, and they steer toward the goal instead of the A* path through the 0.6 m gate. The p=0.00195 and win tables compare against non-functional opponents. Wave 4 remediation opened: D-043 shared safety layer + path targets; D-044 baselines follow the path. No novelty claim will be published from this run.
+
+**[49 | 2026-11-24] REPORT → D-043/D-044 — mother (coupled gate)**
+D-043 reported: overrides added to `DriveController`, action path now delegates through the shared safety layer, four scalar A* path-target info keys added. D-043 cannot pass VERIFY alone because the info whitelist lives in D-044's `baselines/__init__.py`; D-044 dispatched with that fix plus path-following steering for all baselines and comparator-sanity tests. Mother will run ONE verifier covering both, then a Critic per D. This coupling is recorded explicitly rather than treated as a failure of either D.
+
+**[50 | 2026-11-24] GATE → D-043/D-044 — mother (VERIFY RED on calibrated thresholds)**
+`gate_d043_d044`: 3 failed / 173 passed. Crucially, ALL forward-progress assertions PASSED — baselines now move (progress >2 m) instead of being pinned. Failures are the new uncalibrated collision thresholds: DWA 85/240 (0.354) and TERP 136/240 (0.567) vs bound 0.333; near-wall gym test 3 collisions in 8 steps vs bound 2. Pre-remediation pinning signature was ~1600/1800 (0.89) and 8/8, so calibrated bounds can still reject it. Threshold fixes dispatched to each owning echo; no production code changes.
+
+**[51 | 2026-11-24] GATE → D-043/D-044 — mother (coupled VERIFY GREEN)**
+`gate_d043_d044c`: 176 tests passed, simulate comparison_pass=true, verify 9/9 PASS; log `gate_d043_d044c.log/.exit=0`. D-043 CRITIC PASS: legacy action=None bit-identical, overrides applied before the full LiDAR safety layer with no adapter bias, A* scalars leak no terrain, anti-pinning assertion rejects old 8/8 signature. D-043 GATED.
+
+**[52 | 2026-11-24] CRITIC → D-044 — mother (FAIL on false mechanism wording)**
+Behaviour is correct (baselines follow obs[1] heading error to the same A* waypoint, progress >2 m), but `path_heading_error` algebraically cancels the four info scalars and docstrings falsely claim steering comes from them. Oracle's "plus true pose" privilege string overstates what is public. Remediation dispatched: simplify helper to truthfully return obs[1]-derived heading error, correct all docstrings, rewrite the sanitisation-only test, fix oracle wording. Mother will re-verify and re-audit.
+
+**[53 | 2026-11-24] GATE → Wave 4 remediation complete — mother (D-043/D-044 GATED)**
+`gate_d044b`: 176 tests, simulate comparison_pass=true, verify 9/9 PASS. Fresh CRITIC PASS: helper simplified to one honest line, all false mechanism wording removed, sanitisation test renamed, oracle privilege string corrected. All comparators share the same DriveController safety layer and A* path info; only high-level policy differs. Committed by mother; re-running the real benchmark now.

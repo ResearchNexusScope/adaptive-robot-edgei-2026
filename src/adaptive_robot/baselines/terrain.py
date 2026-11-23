@@ -2,8 +2,17 @@
 
 The two fair controllers in this module read only the six-condition vector in
 observation[8:14], the sensor features in observation[0:8] and the whitelisted
-info. The oracle is the only controller in the whole suite that is allowed to
-touch the hidden field, and it is marked privileged in its metadata.
+info. Since D-044 they steer toward the gym's public occupancy-grid A* waypoint
+via the heading error in observation[1] (the sensor's error to that same waypoint),
+NOT straight at the goal, so they can traverse the 0.6 m gate. The exposed
+``pose_x``/``pose_y``/``path_target_x``/``path_target_y`` scalars supply lookahead
+distance and pose telemetry only. That A* path is NOT hidden terrain data: it is
+derived only from the public occupancy grid and is provided to every method equally.
+
+The oracle is the only controller in the whole suite that is allowed to touch
+the hidden field, and it is marked privileged in its metadata. Since D-044 its
+privileged field samples are used for SPEED only; its STEERING follows the same
+public A* waypoint as the fair baselines. It stays excluded from FAIR_BASELINES.
 """
 
 from __future__ import annotations
@@ -19,6 +28,7 @@ from . import (
     DEFAULT_MAX_SPEED,
     DEFAULT_SAFETY_DISTANCE,
     as_action,
+    path_heading_error,
     wrap_angle,
 )
 
@@ -51,6 +61,10 @@ class SlopeCostmapBaseline(Baseline):
     inflated from the measured minimum LiDAR range, and the lowest-cost heading
     is followed. No terrain samples beyond the observation are used.
 
+    Since D-044 the "goal" cost term uses the heading error to the public
+    occupancy-grid A* waypoint from observation[1], not the goal endpoint. The
+    A* path is shared with every method equally and is not hidden terrain data.
+
     Citation
     --------
     Navigation2 costmap_2d inflation layer (ROS 2 Navigation stack documentation);
@@ -59,7 +73,7 @@ class SlopeCostmapBaseline(Baseline):
     """
 
     name = "slope_costmap_nav2"
-    algorithm = "Nav2 layered costmap: inflated slope/roughness and obstacle layers, lowest-cost heading"
+    algorithm = "Nav2 layered costmap: inflated slope/roughness and obstacle layers, lowest-cost heading toward the public A* waypoint"
     citation = "Lu, Hershberger & Smart 2014, IEEE/RSJ IROS (layered costmaps); ROS 2 Navigation2 costmap_2d"
 
     def __init__(
@@ -104,7 +118,8 @@ class SlopeCostmapBaseline(Baseline):
         obstacle = float(
             np.clip(1.0 - state["min_lidar"] / self.inflation_radius, 0.0, 1.0)
         )
-        alpha = wrap_angle(state["heading_to_goal"])
+        # D-044: align the costmap's goal layer with the public A* waypoint.
+        alpha = path_heading_error(state)
 
         best_heading = 0.0
         best_cost = math.inf
@@ -139,10 +154,14 @@ class TERPStyleBaseline(Baseline):
     additive-attention layer over angular waypoint candidates: the query is the
     six-dimensional self-supervised terrain condition plus local slope; each
     key is that condition gated by a forward sensor footprint, together with
-    goal-heading and obstacle costs. Softmax attention weights turn the risks
-    into a soft least-cost waypoint, whose bearing sets steering and whose
-    expected risk sets speed. This is an analogue of TERP's risk attention, not
-    a claim to reproduce its exact graph search.
+    heading and obstacle costs. Softmax attention weights turn the risks into a
+    soft least-cost waypoint, whose bearing sets steering and whose expected
+    risk sets speed. This is an analogue of TERP's risk attention, not a claim
+    to reproduce its exact graph search.
+
+    Since D-044 the heading term uses the heading error to the public
+    occupancy-grid A* waypoint from observation[1], not the goal endpoint. That
+    path is shared with every method equally and is not hidden terrain data.
 
     Citation
     --------
@@ -153,7 +172,7 @@ class TERPStyleBaseline(Baseline):
     """
 
     name = "terp_elevation_attention"
-    algorithm = "TERP-style risk attention over elevation/condition features producing a least-cost waypoint"
+    algorithm = "TERP-style risk attention over elevation/condition features producing a least-cost waypoint aligned to the public A* path"
     citation = "Weerakoon, Kim & Kapadia, ICRA 2022 (TERP); Bahdanau, Cho & Bengio, ICLR 2015 (attention)"
 
     def __init__(
@@ -198,7 +217,8 @@ class TERPStyleBaseline(Baseline):
         measured_slope = float(np.clip(public.get("slope", 0.0), 0.0, math.pi / 2.0))
         local_slope = max(state["slope_norm"], measured_slope / (math.pi / 2.0))
         query = np.concatenate([cond, np.array([local_slope], dtype=float)])
-        alpha = wrap_angle(state["heading_to_goal"])
+        # D-044: the attention key's heading cost follows the public A* waypoint.
+        alpha = path_heading_error(state)
         obstacle = float(
             np.clip(1.0 - state["min_lidar"] / DEFAULT_LIDAR_RANGE, 0.0, 1.0)
         )
@@ -249,20 +269,23 @@ class OracleBaseline(Baseline):
     """PRIVILEGED upper bound using local samples of the hidden terrain field.
 
     This baseline is NOT a fair comparison. It is bound to a TerrainGym and
-    reads local point samples from the gym's private ``_terrain`` field plus
-    the true robot pose and goal. It never reads the global height/soil arrays
-    or any generation parameter directly; it uses the field's public point
-    query API at a short lookahead, which is information no onboard sensor
-    provides. It therefore bounds what perfect local terrain knowledge could
-    achieve and must be reported separately from the five fair baselines.
+    reads local point samples from the gym's private ``_terrain`` field. Since
+    D-044 that privilege is used for SPEED ONLY: STEERING uses the same obs[1]
+    heading error to the public A* waypoint as every fair baseline, so the
+    oracle is not given a free pass through the 0.6 m gate.
+    It never reads the global height/soil arrays or any generation parameter
+    directly; it uses the field's public point query API at a short lookahead,
+    which is information no onboard sensor provides. It therefore bounds what
+    perfect local terrain knowledge could contribute to the speed law and must
+    be reported separately from the five fair baselines.
     """
 
     name = "oracle_terrain_upper_bound"
-    algorithm = "Privileged local terrain sampling: least-cost heading from true slope/roughness/friction/steps"
-    citation = "Upper-bound control (not a published fair baseline); uses hidden field point queries"
+    algorithm = "Public A* waypoint steering plus privileged local terrain sampling for SPEED only"
+    citation = "Upper-bound control (not a published fair baseline); uses hidden field point queries for speed"
     privileged = True
     advantage = (
-        "PRIVILEGED: private TerrainField local samples plus true pose/goal; "
+        "PRIVILEGED: private TerrainField local samples for speed only; "
         "unfair advantage, never average with the fair baselines"
     )
 
@@ -304,49 +327,47 @@ class OracleBaseline(Baseline):
         observation: Any,
         info: Optional[Mapping[str, Any]] = None,
     ) -> Tuple[float, float]:
-        # Validate the same contract the fair baselines see, then use the
-        # privileged field for the terrain part of the decision.
-        self._observe(observation, info)
-        field = self._field()
-        bot = self._gym.bot
-        pose = bot.pose
-        goal = self._gym.goal
-        desired = math.atan2(float(goal[1]) - pose.y, float(goal[0]) - pose.x)
+        # Validate the same contract the fair baselines see. STEERING uses only
+        # the obs[1] heading error to the public A* waypoint, never the field.
+        state, _public = self._observe(observation, info)
+        beta = path_heading_error(state)
+        steering = float(np.clip(wrap_angle(beta) / (math.pi / 2.0), -1.0, 1.0))
 
-        best_heading = pose.theta
-        best_cost = math.inf
-        blocked_lookahead = False
-        for offset in np.linspace(-math.pi / 2.0, math.pi / 2.0, self.headings):
-            theta = float(pose.theta) + float(offset)
+        # SPEED ONLY: privileged local point samples of the hidden field. The
+        # probes are placed around the waypoint bearing purely to size a speed
+        # hazard; no heading is ever selected from a terrain sample.
+        field = self._field()
+        pose = self._gym.bot.pose
+        heading = wrap_angle(float(pose.theta) + beta)
+        # A narrow privilege-only fan of lookahead probes around the waypoint
+        # bearing. It chooses NO heading; it only measures the worst local
+        # hazard so the speed law can brake conservatively.
+        hazards = []
+        blocked = False
+        for offset in np.linspace(-0.25, 0.25, self.headings):
+            theta = wrap_angle(heading + float(offset))
             sx = float(pose.x) + self.lookahead * math.cos(theta)
             sy = float(pose.y) + self.lookahead * math.sin(theta)
-            sample = field.sample(sx, sy)
-            blocked = bool(field.is_blocked(sx, sy, self.robot_radius))
-            cost = (
-                1.20 * max(0.0, float(sample.step_height))
-                + 1.00 * max(0.0, float(sample.slope))
-                + 0.80 * max(0.0, float(sample.roughness))
-                + 0.80 * (1.0 - max(0.0, min(1.0, float(sample.friction))))
-                + 3.00 * blocked
-                + 1.00 * abs(wrap_angle(desired - theta)) / math.pi
+            probe = field.sample(sx, sy)
+            hazards.append(
+                max(0.0, float(probe.step_height)) + max(0.0, float(probe.slope))
             )
-            if math.isfinite(cost) and cost < best_cost:
-                best_cost = cost
-                best_heading = theta
-                blocked_lookahead = blocked
-
+            blocked = blocked or bool(field.is_blocked(sx, sy, self.robot_radius))
         here = field.sample(float(pose.x), float(pose.y))
         friction = float(np.clip(here.friction, 0.0, 1.0))
         slope = float(np.clip(here.slope, 0.0, math.pi / 2.0))
         roughness = float(np.clip(here.roughness, 0.0, 1.0))
+        forward_hazard = float(
+            np.clip(0.50 * max(hazards), 0.0, 1.0)
+        )
         speed = (
             self.max_speed
             * float(np.clip(friction, 0.20, 1.0))
             * float(np.clip(1.0 - slope / (math.pi / 2.0), 0.10, 1.0))
             * float(np.clip(1.0 - 0.50 * roughness, 0.20, 1.0))
-            * (0.30 if blocked_lookahead else 1.0)
+            * float(np.clip(1.0 - 0.50 * forward_hazard, 0.20, 1.0))
+            * (0.30 if blocked else 1.0)
         )
-        steering = wrap_angle(best_heading - pose.theta) / (math.pi / 2.0)
         return as_action(speed, steering, self.max_speed)
 
 

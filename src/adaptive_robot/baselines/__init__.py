@@ -3,16 +3,31 @@
 Every controller in this package drives the *same* :class:`~adaptive_robot.sim.gym.TerrainGym`
 with the *same* 19-float observation and the same whitelisted info dict as the
 proposed method. None of them receives the TerrainField, the height/soil arrays,
-the seed, the terrain family parameters, the gap position or the planned path.
+the seed, the terrain family parameters or the gap position.
 The single exception is :class:`~adaptive_robot.baselines.terrain.OracleBaseline`,
 which is explicitly bound to a gym and reads local samples from its private
-field as an upper bound. It is marked ``privileged = True`` everywhere.
+field as an upper bound (for SPEED only since D-044). It is marked
+``privileged = True`` everywhere.
+
+Path following since D-044
+--------------------------
+All baselines now steer toward the gym's lookahead waypoint on the occupancy-grid
+A* path. The steering signal is the heading error in observation[1] (the sensor's
+bearing error to that same waypoint); the four exposed info scalars ``pose_x``,
+``pose_y``, ``path_target_x`` and ``path_target_y`` supply lookahead distance and
+pose telemetry only. That path is planned by ``sim.planner.plan_path`` from the
+PUBLIC occupancy grid (start and goal only); it is NOT hidden terrain data: no
+height/soil array sample, seed, gap parameter or family parameter crosses this
+boundary, and every method (including the oracle and the proposed method) sees
+the same waypoint. Driving straight at the goal used to pin the comparators
+against the 0.6 m gate; following the A* path lets them traverse the corridor.
 
 A baseline is intentionally small: ``reset(seed, family)`` starts an episode and
 ``act(observation, info)`` returns ``(target_speed, steering)`` in exactly the
 form ``TerrainGym.step(action=...)`` accepts. Steering is normalised to
 [-1, 1] (the gym maps it to +/- max_yaw_rate), and speed is in m/s clipped to
-[-max_speed, max_speed].
+[-max_speed, max_speed]. Since D-043 the gym routes each override through the
+SAME DriveController safety layer as the proposed method.
 
 This module owns the shared interface and the decoding/sanitising helpers. The
 concrete controllers live in :mod:`classical`, :mod:`terrain` and
@@ -50,20 +65,31 @@ OBSERVATION_SIZE = 19
 FEATURE_SCALES: Tuple[float, ...] = (1.5, 1.5, 1.0, 1.0, 2.5, 0.6, 0.3, 2.0)
 
 # The exact info keys the gym publishes. Baselines may read only these.
+# D-043 added the four public A* path scalars; D-044 admits them here so every
+# baseline can steer toward the same waypoint. They are derived from the public
+# occupancy grid only and contain no hidden terrain samples.
+PATH_TARGET_INFO_KEYS: Tuple[str, ...] = (
+    "pose_x", "pose_y", "path_target_x", "path_target_y",
+)
 ALLOWED_INFO_KEYS = frozenset(
     {
         "energy_j", "step_energy_j", "slope", "roll", "pitch", "tilt",
         "collisions", "tipped", "terrain_sample_failed", "steps",
         "goal_distance", "reached_goal", "command", "condition",
         "adapter_bias",
+        *PATH_TARGET_INFO_KEYS,
     }
 )
 
 # Tokens that would indicate a leak of hidden generation state.
+# D-044: "path" and "waypoint" are deliberately NOT forbidden any more -- the
+# public A* path scalars are shared equally with every method. Genuine hidden
+# terrain/generation tokens remain forbidden (seed, height, soil, gap, array,
+# grid, param, and friends).
 FORBIDDEN_INFO_TOKENS: Tuple[str, ...] = (
     "seed", "height", "soil", "gap", "array", "amplitude", "patch",
     "resolution", "grid", "param", "family", "terrain_seed", "generation",
-    "path", "waypoint", "field",
+    "field", "occupancy", "raw_terrain",
 )
 
 # Defaults mirrored from SimConfig so a baseline needs no config object.
@@ -167,6 +193,45 @@ def wrap_angle(angle: float) -> float:
 
     value = _finite(angle)
     return math.atan2(math.sin(value), math.cos(value))
+
+
+def path_waypoint_distance(public: Mapping[str, Any]) -> Optional[float]:
+    """Metres from the robot pose to the public A* lookahead waypoint, if exposed.
+
+    Used by pure pursuit for its real lookahead length. The four scalars are
+    otherwise pose telemetry: they do not drive steering (see
+    :func:`path_heading_error`).
+    """
+
+    if not all(key in public for key in PATH_TARGET_INFO_KEYS):
+        return None
+    px = _finite(public["pose_x"])
+    py = _finite(public["pose_y"])
+    tx = _finite(public["path_target_x"])
+    ty = _finite(public["path_target_y"])
+    distance = math.hypot(tx - px, ty - py)
+    return distance if math.isfinite(distance) and distance > 1e-9 else None
+
+
+def path_heading_error(decoded: Mapping[str, float]) -> float:
+    """Heading error (rad) to the planner's lookahead A* waypoint.
+
+    ``sim.sensors.SensorSuite.read`` computes observation[1] as
+    ``wrap_angle(bearing_to_waypoint - pose_heading)`` against the SAME
+    ``path_index + lookahead`` waypoint the gym plans on its PUBLIC occupancy
+    grid. Undoing the fixed 1.5 scale in :func:`decode_observation` therefore
+    yields the path heading error directly; it is the steering signal for every
+    baseline. It contains no hidden terrain sample and no goal bearing
+    (obs[15] stays decoding/progress telemetry only).
+
+    The four exposed info scalars (``pose_x``, ``pose_y``, ``path_target_x``,
+    ``path_target_y``) supply lookahead distance and pose telemetry, not the
+    steering bearing: their world bearing would cancel the pose-heading term
+    already embedded in obs[1], so re-deriving a bearing from them would be an
+    algebraic identity rather than an independent measurement.
+    """
+
+    return wrap_angle(decoded.get("heading_error_path", 0.0))
 
 
 class BaselineProtocol(Protocol):
@@ -296,6 +361,7 @@ def make_baselines(gym: Any = None) -> Dict[str, Baseline]:
 __all__ = [
     "Baseline", "BaselineProtocol", "BASELINES", "FAIR_BASELINES",
     "make_baselines", "ALLOWED_INFO_KEYS", "FORBIDDEN_INFO_TOKENS",
+    "PATH_TARGET_INFO_KEYS", "path_waypoint_distance", "path_heading_error",
     "OBSERVATION_SIZE", "OBS_FEATURES", "OBS_CONDITION",
     "OBS_GOAL_DISTANCE", "OBS_HEADING_TO_GOAL", "OBS_STEPS",
     "OBS_TERMINATED", "OBS_TRUNCATED", "FEATURE_SCALES",

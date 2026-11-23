@@ -8,6 +8,17 @@ ONLY deliberate difference is that ``condition=None`` and ``adapter=None`` are
 passed, so the online terrain adaptation branch is disabled. The network is
 the real ``NumpyLTCNet`` on observation[0:8] and its weights are never updated.
 
+Path following (D-044)
+----------------------
+The frozen network and controller core are intentionally unchanged. They already
+consume observation[1] (``heading_error``), which ``sim.sensors.SensorSuite.read``
+computes as the heading error to the SAME lookahead A* waypoint the gym plans on
+its public occupancy grid. The ablation therefore follows the occupancy-grid A*
+path, not the goal endpoint; that path is NOT hidden terrain data and is given to
+every method equally. The exposed info scalars (``pose_x``, ``pose_y``,
+``path_target_x``, ``path_target_y``) supply pose telemetry and lookahead distance
+only; only the shared info whitelist changed, not this core.
+
 Observation-contract limitation (reported, not faked)
 -----------------------------------------------------
 Five inputs the proposed method supplies to ``DriveController.compute`` are
