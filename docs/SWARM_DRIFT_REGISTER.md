@@ -97,8 +97,13 @@ IDENTICAL controller with condition/adapter omitted (true ablation), add a direc
 terrain lowers speed" assertion, and fix the A*/pure-pursuit naming. D-031 integration requirements:
 aggregate ONLY `FAIR_BASELINES`, reset gym before `oracle.act` with identical seed, never include the
 oracle in fair statistics; DWA's scalar-LiDAR clearance limitation must be stated in the report.
-| D-031 | Benchmark runner with paired seeds/terrain instances: runs the proposed method plus every baseline on each terrain family, records success/SPL/time/energy/collisions/rollover/terrain-ID metrics, mean + 95% CI and paired significance tests; writes a machine-readable report and a Markdown table. No fabricated numbers; synthetic/simulated status explicit. | `src/adaptive_robot/bench/__init__.py` (new), `src/adaptive_robot/bench/runner.py` (new), `src/adaptive_robot/bench/report.py` (new), `tests/test_bench.py` (new) | PENDING (authorized — D-030 GATED) |
-| D-032 | Ablations + experiment configs + docs: w/o LTC, w/o SHMS, w/o online adaptation, w/o self-supervised ID; mid-episode terrain-change adaptation test; held-out terrain family generalization; sensor-noise sweep. Update docs/BENCHMARK.md and paper results provenance. | `src/adaptive_robot/bench/ablate.py` (new), `experiments/*.yaml` (new), `docs/BENCHMARK.md` (new), `docs/PAPER_RESULTS.md`, `tests/test_ablate.py` (new) | PENDING (blocked until D-031 GATED) |
+| D-031 | Benchmark runner with paired seeds/terrain instances: runs the proposed method plus every baseline on each terrain family, records success/SPL/time/energy/collisions/rollover/terrain-ID metrics, mean + 95% CI and paired significance tests; writes a machine-readable report and a Markdown table. No fabricated numbers; synthetic/simulated status explicit. | `src/adaptive_robot/bench/__init__.py` (new), `src/adaptive_robot/bench/runner.py` (new), `src/adaptive_robot/bench/report.py` (new), `tests/test_bench.py` (new) | GATED (VERIFY `gate_d031c` GREEN, 141 tests; CRITIC PASS) |
+
+**D-031 Critic advisories (non-blocking):** add a >=6-seed test exercising computable p-values and
+pin `_t_critical_975` (df=1→12.706, df=2→4.303); record full-matrix runtime guidance (7 families x
+10 seeds x 7 methods at max_steps=1000 ≈ 490k steps) in D-032's `docs/BENCHMARK.md`; minor cosmetic
+`config_injection.injected` metadata when static LTC is excluded from the method list.
+| D-032 | Ablations + experiment configs + docs: w/o LTC, w/o SHMS, w/o online adaptation, w/o self-supervised ID; mid-episode terrain-change adaptation test; held-out terrain family generalization; sensor-noise sweep. Update docs/BENCHMARK.md and paper results provenance. | `src/adaptive_robot/bench/ablate.py` (new), `experiments/*.yaml` (new), `docs/BENCHMARK.md` (new), `docs/PAPER_RESULTS.md`, `tests/test_ablate.py` (new) | PENDING (authorized — D-031 GATED) |
 | D-040 | Experiment configs, figures, ablation tables, docs | PENDING |
 
 ## Gate rules

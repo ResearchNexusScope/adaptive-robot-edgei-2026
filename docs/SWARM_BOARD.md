@@ -92,3 +92,15 @@ Core six-baseline suite is competent and honest, but BLOCKER: static-LTC bypasse
 
 **[30 | 2026-11-23] CRITIC → D-030 — mother (PASS + advisories, short fix dispatched)**
 Confound resolved: static LTC uses the identical DriveController with only adaptation disabled; directional slowdown real; naming honest; oracle excluded from fair set. Four non-blocking advisories sent back before D-031: (1) inject the gym's SimConfig into StaticLTCBaseline (it hardcoded its own, so non-default controller constants would silently diverge), (2) disclose the noisy-tilt input difference, (3) correct a test comment claiming the LTC input is unchanged when feature [4] changes, (4) soften the "exactly reproduces wheel commands" claim to note action-interface re-clip.
+
+**[31 | 2026-11-23] GATE → wave 3 core complete — mother (D-030 GATED)**
+Advisories applied; `gate_d030c` GREEN (135 tests). D-030 committed as `ecb660a`. D-031 dispatched: paired (family, seed) benchmark runner with only FAIR_BASELINES in statistics, config injection, oracle on separate privileged track, CIs + paired tests, JSON/Markdown reports with explicit simulated/not-experimental status. D-032 (ablations + BENCHMARK.md) blocked until D-031 GATED.
+
+**[32 | 2026-11-23] GATE → D-031 — mother (VERIFY RED)**
+`gate_d031`: 2 failed / 139 passed; both are exact-string mismatches in D-031's own tests vs its report/runner ("do NOT support" vs "does NOT support"; paired note missing "withheld"). Legacy simulate/verify GREEN. Remediation dispatched to the owning echo; assertions preserved in intent.
+
+**[33 | 2026-11-23] GATE → D-031 — mother (second VERIFY RED, root cause found)**
+`gate_d031b`: 1 failed / 140 passed. Failure is a Markdown formatting bug in `report.py:75`: the table separator is `|---|---|` (no space), so the test's `startswith("| ")` filter misses it and `[2:]` drops the first data row (11 vs 12). Mother identified the exact line; fix dispatched (standard spaced separator). No data/statistics bug — simulate/verify GREEN throughout.
+
+**[34 | 2026-11-23] GATE → D-031 — mother (VERIFY GREEN)**
+`gate_d031c`: 141 tests passed, simulate comparison_pass=true, verify 9/9 PASS. All three RED fixes were test/report formatting only, with assertions intact. Critic auditing paired-protocol integrity, statistics soundness and report honesty before D-032 is authorized.
