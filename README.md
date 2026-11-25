@@ -91,3 +91,7 @@ python -m pytest -q
 
 Source materials come from the declared Drive-backed research folder; program
 code lives in this git repo. Task: `task_adaptive_robot_codebase`.
+
+Hosted at `https://github.com/ResearchNexusScope/adaptive-robot-edgei-2026`
+(private). Local folder name `Adaptive Robot` is kept for compatibility with the
+existing journal pointers.
