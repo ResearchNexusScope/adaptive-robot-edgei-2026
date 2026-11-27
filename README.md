@@ -79,6 +79,7 @@ the naive baseline cannot reach the goal; `paper_comparison` therefore uses
 stacked-ensemble/LTCNN discrepancy.
 
 For the new simulated terrain benchmark (a separate run, not these paper targets), see [`docs/RESULTS.md`](docs/RESULTS.md).
+For the hazard-conditioned simulated benchmark and TFLite deployment measurements, see [`docs/HAZARD_RESULTS.md`](docs/HAZARD_RESULTS.md).
 
 ## Tests
 

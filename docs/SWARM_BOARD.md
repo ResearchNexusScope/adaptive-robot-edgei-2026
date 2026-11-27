@@ -182,3 +182,12 @@ D-053 passed after one fix: the `gate` family's roughness was invariant to patch
 
 **[60 | 2026-11-27] REQUEST → user — mother (Wave 6 opened)**
 User confirmed they want the hazard-conditioned system benchmarked. Wave 6: D-060 hazard-aware paired runner + CLI, D-061 mother-run real benchmark (3 families x 3 hazards x 5 seeds x 6 methods x 1800 steps), D-062 TFLite latency/agreement in .venv-tf, D-063 honest results doc. All through VERIFY + Critic gates.
+
+**[61 | 2026-11-27] GATE → D-060/D-062 — mother (both GATED)**
+D-060: `gate_d060` GREEN (220 tests), CRITIC PASS; hazard cells paired correctly, legacy no-hazard path unchanged, CLI flag forwarded. Committed as `9617e7b`. D-062: first CRITIC FAIL caught an invalid `p50_ms` (median prediction × 1000); timing harness fixed to use per-call durations and Python/TF versions recorded; fresh CRITIC PASS. D-061 real hazard benchmark still executing.
+
+**[62 | 2026-11-27] GATE → D-061 — mother (GATED after three audit rounds)**
+Real 3x3x5x6x1800-step hazard benchmark completed (315 episodes). Pooled: proposed 0.644 success / 0.594 SPL, pure pursuit 0.822/0.769, DWA 0.778/0.719, static LTC 0.311/0.277. All methods degrade at hazard 1.0. Three Critic FAILs fixed in sequence: pooled-scope label, sign-count column, and caveats made writer-level with a regression test after a regeneration erased per_episode rows and caveats. Final `gate_d061_final`: 221 tests GREEN; 315 rows and all caveats present; no numeric drift. D-063 writing the honest results doc.
+
+**[63 | 2026-11-27] GATE → Wave 6 COMPLETE — mother (all Ds GATED)**
+D-063 CRITIC PASS; two text nits fixed (1800 is a cap, not every episode's steps; non-finite hazards rejected rather than clamped). `gate_final_wave6`: 221 tests, simulate comparison_pass=true, verify 9/9 PASS. Committing and pushing to ResearchNexusScope.

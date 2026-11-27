@@ -33,6 +33,28 @@ def _json_safe(value: Any) -> Any:
     return value
 
 
+HAZARD_CAVEATS = (
+    "All overall/per-family means, wins and paired tests are POOLED across hazards "
+    "(overall n = families x seeds x hazards; per family n = seeds x hazards); "
+    "per-severity means exist only in aggregates.by_hazard.",
+    "Sign-test p-values reflect positive/negative pair-count imbalance, NOT mean-difference "
+    "magnitude; p=1.0 means an even split, never a fabricated significant result.",
+    "hazard=0.0 is a severity level with its own amplitude/roughness scaling, NOT the "
+    "legacy no-hazard recipe.",
+)
+
+
+def report_limitations(result: BenchmarkResult) -> list:
+    """Return limitations including hazard caveats for hazard runs.
+
+    Kept in the writer so caveats survive any regeneration from a BenchmarkResult.
+    """
+    notes = list(result.limitations)
+    if result.design.get("hazards") is not None:
+        notes.extend(HAZARD_CAVEATS)
+    return notes
+
+
 def write_json(result: BenchmarkResult, path: Path | str) -> Path:
     """Write the full result to a strict JSON file and return its path.
 
@@ -41,9 +63,15 @@ def write_json(result: BenchmarkResult, path: Path | str) -> Path:
     ``status: "simulated"`` / ``not_experimental_data: true`` markers.
     """
 
+    if not result.episodes and result.paired_tests:
+        raise ValueError(
+            "refusing to write a report with paired tests but no per-episode rows; "
+            "reconstructing BenchmarkResult from JSON must preserve episodes"
+        )
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     payload = _json_safe(result.as_dict())
+    payload["limitations"] = report_limitations(result)
     destination.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
         encoding="utf-8",
@@ -107,6 +135,15 @@ def write_markdown(result: BenchmarkResult, path: Path | str) -> Path:
                      "events; NOT a geographic map)" % ", ".join(
                          str(float(h)) for h in result.design["hazards"]
                      ))
+    if result.design.get("hazards") is not None:
+        lines.append("- **Pooling scope:** all overall/per-family means, wins and paired "
+                     "tests pool across hazards (overall n = families x seeds x hazards "
+                     "= %d; per family n = seeds x hazards = %d). Per-severity means "
+                     "exist ONLY in `aggregates[\"by_hazard\"]`. Hazard 0.0 is a severity "
+                     "level with its own amplitude/roughness scaling, NOT the legacy "
+                     "no-hazard recipe."
+                     % (len(result.families) * len(result.seeds) * len(result.design["hazards"]),
+                        len(result.seeds) * len(result.design["hazards"])))
     lines.append("- Per-cell control steps: %s" % result.config.max_steps)
     lines.append("- Proposed method: `%s` (%s)" % (
         PROPOSED_METHOD, result.methods.get("proposed_action", "")))
@@ -196,7 +233,14 @@ def write_markdown(result: BenchmarkResult, path: Path | str) -> Path:
     lines.append("Positive differences favour the proposed method. `p` is an exact "
                  "two-sided paired sign test; `n/a` means the test was **not computed** "
                  "(too few nonzero pairs or no paired data), never that p = 1 was "
-                 "fabricated. Intervals use paired per-cell differences.")
+                 "fabricated. Intervals use paired per-cell differences. The sign-test "
+                 "p-value reflects the POSITIVE/NEGATIVE pair-count imbalance, NOT the "
+                 "magnitude of the mean difference: a negative mean can coexist with a "
+                 "positive count majority, and p=1.0 means an even split, never a "
+                 "fabricated significant result.")
+    if result.design.get("hazards") is not None:
+        lines.append("**These tests are pooled across hazards; no per-severity significance "
+                     "is claimed.** Use `aggregates[\"by_hazard\"]` for severity-specific means.")
     lines.append("")
     paired_rows = []
     for test in result.paired_tests:
@@ -205,11 +249,12 @@ def write_markdown(result: BenchmarkResult, path: Path | str) -> Path:
             test["n_pairs"], _fmt(test["mean_difference"]),
             _fmt(test["ci95_low"]) + ", " + _fmt(test["ci95_high"]),
             _fmt(test["p_value"]) if test["computable"] else "n/a",
+            "%s / %s" % (test.get("n_positive", "?"), test.get("n_negative", "?")),
             test["note"],
         ])
     if paired_rows:
         _table(lines, ["baseline", "metric", "scope", "n_pairs", "mean diff",
-                       "95% CI", "p (sign)", "note"], paired_rows)
+                       "95% CI", "p (sign)", "+/- pairs", "note"], paired_rows)
     else:
         lines.append("No paired comparisons were requested in this run.")
         lines.append("")
@@ -228,7 +273,7 @@ def write_markdown(result: BenchmarkResult, path: Path | str) -> Path:
 
     lines.append("## Method limitations (gaps are not solely adaptation)")
     lines.append("")
-    for note in result.limitations:
+    for note in report_limitations(result):
         lines.append("- %s" % note)
     lines.append("")
 
@@ -248,6 +293,13 @@ def write_markdown(result: BenchmarkResult, path: Path | str) -> Path:
     lines.append("")
     lines.append("**What these numbers do NOT support:**")
     lines.append("")
+    lines.append("- That the proposed method beats pure pursuit or DWA on success or SPL "
+                  "in this run. Both are ahead on the pooled metrics. Pure pursuit's paired "
+                  "SPL difference is significantly negative for the proposed method; DWA's "
+                  "mean SPL difference is negative but its interval spans zero and its sign "
+                  "pairs favour the proposed method, so it is NOT a significant result "
+                  "against us. The only clear significant positive ablation result is "
+                  "versus `static_ltc_no_adaptation`.")
     lines.append("- Any physical-hardware, real-terrain or paper-experimental claim. "
                  "The status is simulated and the data are explicitly not experimental.")
     lines.append("- That an observed gap to any baseline is caused solely by online "

@@ -302,6 +302,22 @@ def test_hazard_runs_are_deterministic_and_record_prior_per_episode(tmp_path):
     )
 
 
+def test_hazard_caveats_survive_report_regeneration(tmp_path):
+    """The three hazard caveats must live in the writer, not just generated data."""
+    result = _hazard_run(methods=(PROPOSED_METHOD, BASELINE))
+    out_json = write_json(result, tmp_path / "hazard.json")
+    out_md = write_markdown(result, tmp_path / "hazard.md")
+    payload = json.loads(out_json.read_text(encoding="utf-8"))
+    markdown = out_md.read_text(encoding="utf-8")
+    for needle in (
+        "POOLED across hazards",
+        "pair-count imbalance",
+        "NOT the legacy no-hazard recipe",
+    ):
+        assert any(needle in note for note in payload["limitations"]), needle
+        assert needle in markdown, needle
+
+
 def test_hazard_aggregates_are_per_method_family_hazard():
     result = _hazard_run(methods=(PROPOSED_METHOD, BASELINE, ORACLE_NAME))
     payload = result.as_dict()

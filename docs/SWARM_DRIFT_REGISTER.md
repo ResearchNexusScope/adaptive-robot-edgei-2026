@@ -171,9 +171,23 @@ not robot telemetry, not experimental data. EarlyStopping was configured but nev
 hazard levels by design — use `aggregates["by_hazard"]` for per-severity means and label pooled
 statistics explicitly; hazard is a severity prior, NOT a geographic map; out-of-range CLI hazards
 are silently clamped to [0,1]; `hazard=0.0` is NOT the legacy no-hazard recipe.
-| D-061 | MOTHER-RUN: execute the hazard benchmark (3 families hills/rubble/soil x 3 hazards 0/0.5/1 x 5 seeds x 6 methods x 1800 steps) and save reports under `runs/benchmark_hazard/`. Critic audits honesty and paired statistics. | `runs/benchmark_hazard/*` (generated, gitignored) | PENDING (blocked until D-060 GATED) |
-| D-062 | MOTHER-RUN: in `.venv-tf`, measure float TFLite and INT8 inference latency and prediction agreement against the Keras model on the generated synthetic windows; write a provenance-tagged JSON under `runs/tf_training/`. Critic audits that no claim of navigation improvement is made. | `runs/tf_training/inference_report.json` (generated, gitignored) | PENDING |
-| D-063 | Write `docs/HAZARD_RESULTS.md` interpreting the ACTUAL hazard benchmark and TFLite measurements (support / do-not-support), with reproduce commands. | `docs/HAZARD_RESULTS.md` (new), `README.md` (pointer) | PENDING (blocked until D-061/D-062 GATED) |
+| D-061 | MOTHER-RUN: execute the hazard benchmark (3 families hills/rubble/soil x 3 hazards 0/0.5/1 x 5 seeds x 6 methods x 1800 steps) and save reports under `runs/benchmark_hazard/`. Critic audits honesty and paired statistics. | `runs/benchmark_hazard/*` (generated, gitignored), `bench/report.py`, `tests/test_bench.py` | GATED (final CRITIC PASS; `gate_d061_final` GREEN, 221 tests) |
+| D-062 | MOTHER-RUN: in `.venv-tf`, measure float TFLite and INT8 inference latency and prediction agreement against the Keras model on the generated synthetic windows; write a provenance-tagged JSON under `runs/tf_training/`. Critic audits that no claim of navigation improvement is made. | `runs/tf_training/inference_report.json`, `measure_inference.py` (generated, gitignored) | GATED (CRITIC PASS after p50 timing fix) |
+
+**D-062 result:** float TFLite prediction identical to Keras (delta 0.0); INT8 delta 0.000814;
+mean wall-clock per call (3-call warmup, 100 calls): Keras 109.67 ms, float TFLite 0.0214 ms,
+INT8 0.0371 ms; p50 102.06 / 0.0209 / 0.0363 ms. These are single-window, single-run,
+framework-overhead-inflated wall-clock measurements — NOT pure inference speed, hardware
+benchmark, or navigation benefit. Python 3.13.15 / TF 2.21.0 recorded. The first report had an
+invalid p50 (median prediction × 1000); corrected and re-audited before gating.
+| D-063 | Write `docs/HAZARD_RESULTS.md` interpreting the ACTUAL hazard benchmark and TFLite measurements (support / do-not-support), with reproduce commands. | `docs/HAZARD_RESULTS.md` (new), `README.md` (pointer) | GATED (CRITIC PASS; two text-only nits fixed; final `gate_final_wave6` GREEN, 221 tests) |
+
+## Swarm status: Wave 6 COMPLETE — all Ds GATED (D-060 through D-063)
+
+The hazard-conditioned system was benchmarked for real (315 episodes) and the TFLite models were
+measured. Headline: online adaptation helps versus the static-LTC ablation but does NOT beat pure
+pursuit or DWA; all methods degrade at hazard 1.0. TFLite is deployment-only and was not in the
+control loop. See `docs/HAZARD_RESULTS.md`. Legacy 9/9 paper checks still pass.
 
 ## Swarm status: Wave 5 COMPLETE — all Ds GATED (D-050 through D-053)
 
