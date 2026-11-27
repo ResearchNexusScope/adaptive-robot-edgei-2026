@@ -197,3 +197,11 @@ User asked to build completely adaptive real RNN / real LTC as per global standa
 
 **[65 | 2026-11-28] GATE → D-070 — mother (environment ready)**
 `.venv-research`: Python 3.13.15, torch 2.15.0+cpu, ncps 0.0.2, numpy 2.5.5, sklearn 1.9.1. Verified real `LTC(input_size=8, units=AutoNCP(8,1), return_sequences=False)` and `CfC(input_size=8, units=8, return_sequences=False)` forward + backward on (4,8,8) tensors; both return (output, states) tuples. Provenance at `runs/model_research/environment.json`. D-071 dispatched with these exact APIs.
+
+**[66 | 2026-11-28] REPORT → D-073 — mother (full sweep invalidated by unfair reference)**
+First full sweep completed (45 offline runs, 162 nav episodes). Offline MSE: CfC 0.000264 best,
+LSTM 0.00367, GRU 0.00773, RNN 0.00544, real ODE-LTC 0.08621 (worst); latency CfC 2.28 ms,
+LSTM 0.58 ms, LTC 8.59 ms. BUT the NumPy reference column scored 0.000 success / 190 collisions
+because `gym.model_factory=None` gives it a FRESH UNTRAINED NumpyLTCNet while torch models were
+trained. Discarded as invalid; D-072 remediation dispatched to train the reference on the same
+windows, then the sweep will be re-run.

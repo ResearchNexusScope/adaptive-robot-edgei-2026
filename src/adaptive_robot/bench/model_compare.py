@@ -29,8 +29,11 @@ then drives real ``TerrainGym`` episodes with ``action=None``.  A
 eight 8-float sensor feature vectors from the gym's public observation and
 returns a continuous value clipped to ``[0, 1]`` through
 ``research_models.predict_windows``.  The reference column is the repository's
-own NumPy adaptive controller (the gym's default ``NumpyLTCNet`` path), clearly
-labelled and never given a research-model prediction.  For every
+own NumPy adaptive controller, clearly labelled: it is FITTED on the same train
+windows with the same epoch budget and receives the SAME 8-step rolling history
+through :class:`NumpyRollingPredictor` (calling ``NumpyLTCNet.predict`` directly,
+not the torch-only wrapper).  It is injected through ``gym.model_factory``,
+never a fresh untrained ``NumpyLTCNet`` from the gym's default path.  For every
 ``(family, hazard, seed)`` cell one gym is built and reset for each method, so
 all methods see identical seeded terrain at an identical severity.  No terrain
 array, generation seed or privileged field is ever passed to a model.
@@ -56,7 +59,8 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 from .runner import MIN_SIGN_TEST_NONZERO, compute_spl, hazard_key
-from ..config import FEATURE_NAMES, SimConfig, to_dict
+from ..config import FEATURE_NAMES, ModelConfig, SimConfig, to_dict
+from ..core.model import NumpyLTCNet
 from ..models import research_models
 from ..sim.gym import TerrainGym
 from ..sim.terrains import TERRAIN_FAMILIES, clamp_hazard
@@ -64,8 +68,10 @@ from ..sim.terrains import TERRAIN_FAMILIES, clamp_hazard
 __all__ = [
     "TORCH_AVAILABLE", "NCPS_AVAILABLE", "MODEL_NAMES", "REFERENCE_METHOD",
     "SCHEMA_VERSION", "ModelComparison", "RollingWindowPredictor",
+    "NumpyRollingPredictor", "HISTORY_CONTRACT",
     "default_grid", "train_test_split", "validate_seeds", "validate_grid",
-    "validate_dataset", "validate_best_models", "select_best_models",
+    "validate_dataset", "validate_best_models", "validate_reference_descriptor",
+    "select_best_models",
     "merge_reports", "write_json", "write_markdown", "report_skeleton",
 ]
 
@@ -84,6 +90,7 @@ DEFAULT_CONVERGENCE_FACTOR = 1.05
 DEFAULT_WINDOW_LENGTH = 8
 DEFAULT_MIN_SEEDS = 3
 DEFAULT_MIN_CONFIGS = 3
+HISTORY_CONTRACT = "rolling_8_sensor_vectors"
 _EPS = 1.0e-12
 
 _TORCH_HINT = (
@@ -112,6 +119,12 @@ _LIMITATIONS: Tuple[str, ...] = (
     "claims those architectures are optimal.",
     "Paired sign-test p-values are withheld below five nonzero differences and "
     "are not corrected for multiple comparisons.",
+    "All methods now receive the same 8-step rolling sensor history, so history "
+    "length is not confounded with model family. The remaining asymmetries are "
+    "the optimiser (NumPy analytic-gradient fit versus torch Adam) and selection "
+    "(the NumPy reference is one default-config run, while each torch model uses "
+    "its best-of-grid config by mean hold-out MSE over seeds); a gap cannot be "
+    "attributed to architecture alone.",
 )
 
 _NAV_METRICS: Tuple[str, ...] = (
@@ -424,6 +437,41 @@ def validate_best_models(best_models: Any) -> Dict[str, Dict[str, Any]]:
     return checked
 
 
+def validate_reference_descriptor(descriptor: Any) -> Dict[str, Any]:
+    """Require an explicit descriptor for a TRAINED NumPy reference model.
+
+    A fresh, untrained ``NumpyLTCNet`` is never an acceptable control: the
+    torch models are compared against trained weights, so the reference must
+    have been fitted on the same windows. This validator is pure NumPy/stdlib
+    and runs in every environment.
+    """
+
+    if not isinstance(descriptor, Mapping):
+        raise RuntimeError(
+            "no trained NumPy reference descriptor: call run_offline first "
+            "(the reference is fitted on the same train windows as the torch models)"
+        )
+    if descriptor.get("method") != REFERENCE_METHOD:
+        raise ValueError("reference descriptor has the wrong method name")
+    if descriptor.get("framework") != "numpy" or descriptor.get("model_kind") != "NumpyLTCNet":
+        raise ValueError("reference descriptor must describe a NumpyLTCNet model")
+    if not bool(descriptor.get("trained")):
+        raise RuntimeError("the NumPy reference model is not marked as trained")
+    if descriptor.get("same_windows_as_torch_models") is not True:
+        raise ValueError("the NumPy reference must be trained on the same windows")
+    if descriptor.get("history_contract", HISTORY_CONTRACT) != HISTORY_CONTRACT:
+        raise ValueError("reference must use the shared 8-step rolling history contract")
+    changed = bool(descriptor.get("weights_changed_from_init"))
+    best_epoch = descriptor.get("best_epoch")
+    best_ok = isinstance(best_epoch, (int, np.integer)) and int(best_epoch) >= 1
+    if not changed and not best_ok:
+        raise RuntimeError(
+            "the NumPy reference descriptor shows no evidence of fitting "
+            "(weights unchanged and no best epoch)"
+        )
+    return dict(descriptor)
+
+
 def _normalize_families(families: Any) -> Tuple[str, ...]:
     if isinstance(families, str):
         families = (families,)
@@ -457,7 +505,7 @@ def _normalize_hazards(hazards: Any) -> Optional[Tuple[float, ...]]:
 # Rolling-window adapter used by the gym
 # ---------------------------------------------------------------------------
 class RollingWindowPredictor:
-    """Expose a trained sequence model as the gym's 8-float model interface.
+    """Expose a trained torch sequence model as the gym's 8-float interface.
 
     ``Beetlebot.step`` calls ``model.predict(reading.features[None, :])``. This
     adapter keeps the last ``window_length`` feature vectors, pads the first
@@ -476,6 +524,11 @@ class RollingWindowPredictor:
 
         self._features.clear()
 
+    def _predict_window(self, window: np.ndarray) -> float:
+        """Torch path: predict one (1, T, F) window via the D-071 wrapper."""
+
+        return float(research_models.predict_windows(self.model, window)[0])
+
     def predict(self, features: Any) -> np.ndarray:
         array = np.asarray(features, dtype=np.float32)
         if array.ndim == 2:
@@ -493,10 +546,32 @@ class RollingWindowPredictor:
         while len(self._features) < self.window_length:
             self._features.appendleft(np.array(self._features[0], copy=True))
         window = np.stack(list(self._features), axis=0)[None, :, :]
-        value = float(research_models.predict_windows(self.model, window)[0])
+        value = self._predict_window(window)
         if not math.isfinite(value):
-            raise RuntimeError("research model returned a non-finite navigation prediction")
+            raise RuntimeError("model returned a non-finite navigation prediction")
         return np.array([min(1.0, max(0.0, value))], dtype=np.float64)
+
+
+class NumpyRollingPredictor(RollingWindowPredictor):
+    """Same 8-step history contract for the trained NumPy control.
+
+    The trained ``NumpyLTCNet`` has a recurrent ``U`` matrix that is only used
+    when it receives a multi-step window. ``Beetlebot.step`` supplies one 8-float
+    vector, so this adapter assembles the identical ``(1, 8, 8)`` window that
+    the torch models receive and calls ``NumpyLTCNet.predict`` directly. It does
+    NOT touch ``research_models.predict_windows`` (which is torch-only).
+    """
+
+    def _predict_window(self, window: np.ndarray) -> float:
+        values = np.asarray(self.model.predict(window), dtype=np.float64).reshape(-1)
+        if values.size != 1:
+            raise RuntimeError(
+                "NumpyLTCNet returned %d values for one window" % values.size
+            )
+        value = float(values[0])
+        if not math.isfinite(value):
+            raise RuntimeError("NumPy reference returned a non-finite prediction")
+        return value
 
 
 # ---------------------------------------------------------------------------
@@ -536,6 +611,7 @@ class ModelComparison:
         # Trained torch modules are held in memory when offline and navigation
         # run in one process; disk checkpoints allow a two-process sweep.
         self._checkpoints: Dict[str, Dict[str, Any]] = {}
+        self._reference_model: Optional[NumpyLTCNet] = None
         self._last_offline: Optional[Dict[str, Any]] = None
 
     # --------------------------------------------------------------- provenance
@@ -585,9 +661,30 @@ class ModelComparison:
                     "Real TerrainGym episodes with action=None for every method. One "
                     "gym per (family, hazard) cell, reset with the identical seed for "
                     "each method, so all methods see the same terrain and severity. "
-                    "Research models receive only the public 8-float sensor features "
-                    "through a rolling window; the reference column is the gym's "
-                    "default NumPy adaptive controller."
+                    "EVERY method receives the same 8-step rolling history of the "
+                    "public 8-float sensor features: torch models through "
+                    "RollingWindowPredictor/predict_windows and the trained NumPy "
+                    "control through NumpyRollingPredictor/NumpyLTCNet.predict. The "
+                    "reference is fitted on the SAME train windows with the same epoch "
+                    "budget and injected through gym.model_factory. No untrained/fresh "
+                    "NumpyLTCNet is ever used as a control."
+                ),
+                "history_contract": HISTORY_CONTRACT,
+                "remaining_asymmetry": (
+                    "History length and training windows are now matched. The remaining "
+                    "asymmetries are the optimiser (NumpyLTCNet analytic-gradient "
+                    "mini-batch fit versus torch Adam) and model selection (the NumPy "
+                    "reference is ONE default-config run; each torch model uses its "
+                    "best-of-grid config selected by mean hold-out MSE over seeds). "
+                    "These are disclosed confounds, not evidence of architecture alone."
+                ),
+                "reference_training": (
+                    "NumpyLTCNet(ModelConfig(), seed=reference_seed).fit(train_x, "
+                    "train_y, validation_data=(test_x, test_y), epochs=epoch_budget, "
+                    "batch_size=batch_size, lr=learning_rate). The fitted model is "
+                    "either held in memory (same-process sweep) or restored from its "
+                    "saved checkpoint (two-process sweep) before being injected into "
+                    "the gym through NumpyRollingPredictor."
                 ),
                 "capacity_keys": (
                     "Every grid point sets both hidden_size and units. LTC-NCP reads "
@@ -734,6 +831,78 @@ class ModelComparison:
         torch.save(record["model"].state_dict(), str(path))
         record["checkpoint_path"] = str(path)
 
+    def _train_reference(
+        self,
+        train_x: np.ndarray,
+        train_y: np.ndarray,
+        test_x: np.ndarray,
+        test_y: np.ndarray,
+        seed_values: Sequence[int],
+    ) -> Tuple[Dict[str, Any], NumpyLTCNet]:
+        """Fit the NumPy control on the exact same windows as the torch models."""
+
+        reference_seed = _derive_seed("offline-reference", tuple(seed_values), self.epochs)
+        model = NumpyLTCNet(ModelConfig(), seed=reference_seed)
+        initial_weights = model._weights()
+        history = model.fit(
+            train_x, train_y,
+            epochs=self.epochs,
+            batch_size=self.batch_size,
+            lr=self.learning_rate,
+            validation_data=(test_x, test_y),
+            seed=reference_seed,
+        )
+        trained_weights = model._weights()
+        weights_changed = any(
+            not np.array_equal(initial_weights[key], trained_weights[key])
+            for key in initial_weights
+        )
+        if not weights_changed and int(history.best_epoch) < 1:
+            raise RuntimeError(
+                "NumPy reference training did not change weights or record a best epoch"
+            )
+        # Bind the in-memory model to its descriptor so a mismatched/stale
+        # instance can never be silently substituted at navigation time.
+        model._model_compare_seed = reference_seed
+        model._model_compare_config = dict(model.config.__dict__)
+        train_prediction = model.predict(train_x)
+        test_prediction = model.predict(test_x)
+        checkpoint_path: Optional[str] = None
+        if self.checkpoint_dir is not None:
+            self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+            target = self.checkpoint_dir / "reference.npz"
+            model.save(target)
+            checkpoint_path = str(target)
+        descriptor: Dict[str, Any] = {
+            "method": REFERENCE_METHOD,
+            "framework": "numpy",
+            "model_kind": "NumpyLTCNet",
+            "trained": True,
+            "same_windows_as_torch_models": True,
+            "seed": reference_seed,
+            "checkpoint_seed": reference_seed,
+            "run_seed": reference_seed,
+            "user_seeds": list(seed_values),
+            "epochs": self.epochs,
+            "batch_size": self.batch_size,
+            "learning_rate": self.learning_rate,
+            "n_train": int(train_x.shape[0]),
+            "n_test": int(test_x.shape[0]),
+            "train_mse": _mse(train_prediction, train_y),
+            "train_mae": _mae(train_prediction, train_y),
+            "test_mse": _mse(test_prediction, test_y),
+            "test_mae": _mae(test_prediction, test_y),
+            "best_epoch": int(history.best_epoch),
+            "weights_changed_from_init": bool(weights_changed),
+            "model_config": dict(model.config.__dict__),
+            "checkpoint_path": checkpoint_path,
+            "history": history.as_dict()["epochs"],
+            "history_contract": HISTORY_CONTRACT,
+            "prediction_source": "trained_8step_numpy_ltc_reference",
+        }
+        validate_reference_descriptor(descriptor)
+        return descriptor, model
+
     def run_offline(
         self,
         X: np.ndarray,
@@ -755,6 +924,12 @@ class ModelComparison:
         train_x, test_x, train_y, test_y = train_test_split(
             features, targets, test_size=0.2, random_state=42
         )
+        # The reference is fitted on these exact windows before any torch model
+        # is trained, so no navigation method can fall back to random weights.
+        reference_descriptor, reference_model = self._train_reference(
+            train_x, train_y, test_x, test_y, seed_values
+        )
+        self._reference_model = reference_model
         runs: List[Dict[str, Any]] = []
         trained: Dict[Tuple[str, int, int], Any] = {}
         self._checkpoints = {}
@@ -804,7 +979,11 @@ class ModelComparison:
             self._checkpoints[name] = record
             self._save_checkpoint(name, record)
             best_models[name]["checkpoint_path"] = record["checkpoint_path"]
-            best_models[name]["checkpoint_seed"] = record["seed"]
+            # checkpoint_seed is the ACTUAL seed used to initialise/train this
+            # checkpoint (the SHA-derived run_seed), not the user-level seed.
+            best_models[name]["checkpoint_seed"] = matching["run_seed"]
+            best_models[name]["run_seed"] = matching["run_seed"]
+            best_models[name]["user_seed"] = matching["seed"]
 
         report = self._base_report()
         report["section"] = "offline"
@@ -818,6 +997,7 @@ class ModelComparison:
             "runs": runs,
             "aggregates": aggregates,
             "best_models": best_models,
+            "reference": reference_descriptor,
         }
         self._last_offline = report
         return report
@@ -897,7 +1077,9 @@ class ModelComparison:
                 )["mean"],
                 "n_seeds": len(group),
                 "checkpoint_path": None,
-                "checkpoint_seed": winner["seed"],
+                "user_seed": winner["seed"],
+                "run_seed": winner["run_seed"],
+                "checkpoint_seed": winner["run_seed"],
             }
         return selected
 
@@ -917,7 +1099,10 @@ class ModelComparison:
             else:
                 model = self._load_checkpoint(name, best_models)
                 effective = dict(wanted)
-                effective["seed"] = int(best_models[name].get("checkpoint_seed", 0))
+                effective["seed"] = int(
+                    best_models[name].get("run_seed",
+                                         best_models[name].get("checkpoint_seed", 0))
+                )
             for key in ("hidden_size", "units", "input_size"):
                 if int(effective.get(key, -1)) != int(wanted[key]):
                     raise ValueError(
@@ -953,8 +1138,13 @@ class ModelComparison:
             "reference": bool(method == REFERENCE_METHOD),
             "model": None if method == REFERENCE_METHOD else method,
             "config": None if model_config is None else dict(model_config),
+            "model_kind": (
+                "NumpyLTCNet" if method == REFERENCE_METHOD else "research_torch_model"
+            ),
+            "trained_model": True,
+            "history_contract": HISTORY_CONTRACT,
             "prediction_source": (
-                "gym_default_numpy_ltc" if method == REFERENCE_METHOD
+                "trained_8step_numpy_ltc_reference" if method == REFERENCE_METHOD
                 else "trained_research_model_rolling_window"
             ),
             "action": "TerrainGym.step(action=None)",
@@ -1067,12 +1257,50 @@ class ModelComparison:
             )
         entry = validate_best_models(best_models)[name]
         config = dict(entry.get("config", entry))
-        config["seed"] = int(entry.get("checkpoint_seed", 0))
+        config["seed"] = int(entry.get("run_seed", entry.get("checkpoint_seed", 0)))
         model = research_models.build_model(name, config)
         model.load_state_dict(
             torch.load(str(path), map_location="cpu", weights_only=True)
         )
         return model
+
+    def resolve_reference(
+        self,
+        descriptor: Any,
+        in_memory_model: Optional[NumpyLTCNet] = None,
+    ) -> NumpyLTCNet:
+        """Return the TRAINED NumPy reference; never fabricate fresh weights."""
+
+        checked = validate_reference_descriptor(descriptor)
+        if in_memory_model is not None:
+            bound_seed = getattr(in_memory_model, "_model_compare_seed", None)
+            bound_config = getattr(in_memory_model, "_model_compare_config", None)
+            if bound_seed is None or bound_config is None:
+                raise RuntimeError(
+                    "in-memory NumPy reference is not bound to a descriptor; "
+                    "call run_offline first"
+                )
+            if int(bound_seed) != int(checked["seed"]):
+                raise ValueError(
+                    "in-memory NumPy reference seed %s does not match descriptor seed %s"
+                    % (bound_seed, checked["seed"])
+                )
+            expected_config = checked.get("model_config")
+            if expected_config is not None and dict(bound_config) != dict(expected_config):
+                raise ValueError("in-memory NumPy reference config does not match descriptor")
+            return in_memory_model
+        path = checked.get("checkpoint_path")
+        if not path or not Path(path).is_file():
+            raise RuntimeError(
+                "no trained NumPy reference checkpoint at %r: call run_offline "
+                "first, or supply the offline report's 'reference' descriptor "
+                "with an existing checkpoint_path" % path
+            )
+        loaded = NumpyLTCNet.load(path)
+        expected_config = checked.get("model_config")
+        if expected_config is not None and dict(loaded.config.__dict__) != dict(expected_config):
+            raise ValueError("NumPy reference checkpoint config does not match descriptor")
+        return loaded
 
     def run_navigation(
         self,
@@ -1081,6 +1309,7 @@ class ModelComparison:
         hazards: Any,
         seeds: Iterable[int],
         max_steps: int,
+        reference_checkpoint: Optional[Mapping[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Drive paired TerrainGym episodes for every model and the reference."""
 
@@ -1098,6 +1327,10 @@ class ModelComparison:
         steps = _positive_int(max_steps, "max_steps")
         _require_research_env()
 
+        descriptor = reference_checkpoint
+        if descriptor is None and self._last_offline is not None:
+            descriptor = self._last_offline["offline"].get("reference")
+        reference_model = self.resolve_reference(descriptor, self._reference_model)
         checkpoints = self._resolve_checkpoints(checked)
         episodes: List[Dict[str, Any]] = []
         cell_hazards = hazard_values if hazard_values is not None else (None,)
@@ -1110,13 +1343,22 @@ class ModelComparison:
                 for method in METHOD_ORDER:
                     model_config = None
                     predictor: Optional[RollingWindowPredictor] = None
-                    if method != REFERENCE_METHOD:
+                    if method == REFERENCE_METHOD:
+                        # Same 8-step rolling history as every torch model, but the
+                        # trained NumPy weights are called directly (no torch import).
+                        # Passing None here would make gym.reset() build a FRESH
+                        # untrained NumpyLTCNet, which is not a valid control.
+                        predictor = NumpyRollingPredictor(
+                            reference_model, self.window_length
+                        )
+                        gym.model_factory = predictor
+                    else:
                         record = checkpoints[method]
                         model_config = record["config"]
                         predictor = RollingWindowPredictor(
                             record["model"], self.window_length
                         )
-                    gym.model_factory = predictor
+                        gym.model_factory = predictor
                     for seed in seed_values:
                         if predictor is not None:
                             predictor.reset()
@@ -1142,6 +1384,7 @@ class ModelComparison:
             "max_steps": steps,
             "methods": list(METHOD_ORDER),
             "reference_method": REFERENCE_METHOD,
+            "reference": validate_reference_descriptor(descriptor),
             "episodes": episodes,
             "aggregates": self._aggregate_navigation(
                 episodes, family_values, hazard_values
@@ -1317,10 +1560,22 @@ def write_markdown(report: Mapping[str, Any], path: Path | str) -> Path:
                         ", ".join(str(s) for s in navigation.get("seeds", [])),
                         navigation.get("max_steps", "n/a")))
         lines.append("")
-        lines.append("`%s` is the repository's NumPy adaptive controller reference. "
-                     "Every method used `TerrainGym.step(action=None)` on identical "
-                     "cells and received no privileged terrain data."
-                     % REFERENCE_METHOD)
+        reference = navigation.get("reference", {})
+        lines.append("`%s` is the repository's NumPy adaptive controller, TRAINED "
+                     "on the same train windows with the same epoch budget "
+                     "(checkpoint: `%s`, seed %s). EVERY method receives the same "
+                     "rolling 8-step sensor history; the NumPy control uses "
+                     "`NumpyRollingPredictor`/`NumpyLTCNet.predict` and the torch "
+                     "models use `RollingWindowPredictor`/`predict_windows`. Every "
+                     "method used `TerrainGym.step(action=None)` on identical cells "
+                     "and received no privileged terrain data. No untrained "
+                     "gym-default model is used as a control."
+                     % (REFERENCE_METHOD,
+                        reference.get("checkpoint_path", "in-memory"),
+                        reference.get("checkpoint_seed", "n/a")))
+        lines.append("")
+        lines.append("**Remaining asymmetry (disclosed):** %s"
+                     % design.get("remaining_asymmetry", "n/a"))
         lines.append("")
         nav_rows = []
         by_method = navigation.get("aggregates", {}).get("by_method", {})
@@ -1437,6 +1692,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         hazards=[float(item) for item in args.hazards.split(",")],
         seeds=nav_seeds,
         max_steps=args.max_steps,
+        reference_checkpoint=offline["offline"]["reference"],
     )
     combined = merge_reports(offline, navigation)
     out.mkdir(parents=True, exist_ok=True)

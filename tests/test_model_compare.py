@@ -10,12 +10,15 @@ from __future__ import annotations
 import copy
 import importlib
 import json
+import pathlib
 import sys
 
 import numpy as np
 import pytest
 
 from adaptive_robot.bench import model_compare as mc
+from adaptive_robot.config import ModelConfig
+from adaptive_robot.core.model import NumpyLTCNet
 from adaptive_robot.models import research_models as rm
 
 MODEL_NAMES = {"ltc_ncp", "cfc", "lstm", "gru", "rnn"}
@@ -177,6 +180,88 @@ def test_missing_research_env_raises_clear_error(monkeypatch):
         mc.ModelComparison().run_offline(X, y, (1, 2, 3), good_grid)
 
 
+def _reference_descriptor(path=None, trained=True) -> dict:
+    return {
+        "method": mc.REFERENCE_METHOD,
+        "framework": "numpy",
+        "model_kind": "NumpyLTCNet",
+        "trained": trained,
+        "same_windows_as_torch_models": True,
+        "checkpoint_path": path,
+        "checkpoint_seed": 1234,
+        "seed": 1234,
+        "best_epoch": 1,
+        "weights_changed_from_init": True,
+        "history_contract": mc.HISTORY_CONTRACT,
+        "model_config": {"ltc_units": 32, "dense1": 16, "dense2": 8,
+                         "seq_len": 8, "n_features": 8, "lr": 3e-3},
+    }
+
+
+def test_reference_requires_a_trained_checkpoint(tmp_path):
+    with pytest.raises(RuntimeError, match="call run_offline first"):
+        mc.validate_reference_descriptor(None)
+    with pytest.raises(RuntimeError, match="not marked as trained"):
+        mc.validate_reference_descriptor(_reference_descriptor(trained=False))
+    valid = _reference_descriptor()
+    assert mc.validate_reference_descriptor(valid)["trained"] is True
+
+    harness = mc.ModelComparison()
+    missing = str(tmp_path / "reference.npz")
+    with pytest.raises(RuntimeError, match="no trained NumPy reference checkpoint"):
+        harness.resolve_reference(_reference_descriptor(missing), None)
+
+    # An in-memory fitted model must be bound to the descriptor; no file or
+    # torch import is required.
+    bound = NumpyLTCNet(ModelConfig(), seed=1234)
+    bound._model_compare_seed = 1234
+    bound._model_compare_config = dict(ModelConfig().__dict__)
+    assert harness.resolve_reference(_reference_descriptor(), bound) is bound
+    wrong_seed = NumpyLTCNet(ModelConfig(), seed=999)
+    wrong_seed._model_compare_seed = 999
+    wrong_seed._model_compare_config = dict(ModelConfig().__dict__)
+    with pytest.raises(ValueError, match="seed .* does not match"):
+        harness.resolve_reference(_reference_descriptor(), wrong_seed)
+    unbound = NumpyLTCNet(ModelConfig(), seed=1234)
+    with pytest.raises(RuntimeError, match="not bound to a descriptor"):
+        harness.resolve_reference(_reference_descriptor(), unbound)
+
+
+def test_numpy_rolling_predictor_uses_same_history_contract():
+    class FakeNumpyModel:
+        def __init__(self):
+            self.windows = []
+            self.value = 2.0
+
+        def predict(self, x):
+            self.windows.append(np.asarray(x, dtype=float).copy())
+            return np.array([self.value])
+
+    fake = FakeNumpyModel()
+    predictor = mc.NumpyRollingPredictor(fake, window_length=8)
+    for step in range(10):
+        out = predictor.predict(np.full((1, 8), step / 10.0))
+        assert out.shape == (1,)
+        assert np.isfinite(out).all()
+        assert out[0] == 1.0
+        window = fake.windows[-1]
+        assert window.shape == (1, 8, 8)
+        assert window[0, -1, 0] == pytest.approx(step / 10.0)
+
+    # Early steps pad by repeating the first observation, exactly like the
+    # torch-side predictor.
+    predictor.reset()
+    predictor.predict(np.full((1, 8), 0.25))
+    assert fake.windows[-1].shape == (1, 8, 8)
+    assert np.all(fake.windows[-1] == pytest.approx(0.25))
+
+    fake.value = -2.0
+    assert float(predictor.predict(np.full((1, 8), 0.5))[0]) == 0.0
+    fake.value = float("nan")
+    with pytest.raises(RuntimeError, match="non-finite"):
+        predictor.predict(np.full((1, 8), 0.5))
+
+
 def test_rolling_window_predictor_contract(monkeypatch):
     observed = {}
 
@@ -287,11 +372,26 @@ def test_tiny_sweep_and_paired_navigation(tmp_path):
         assert "hidden_size" in row["config"] and "units" in row["config"]
         assert math_isfinite(row["best_test_mse"])
 
+    reference = offline["offline"]["reference"]
+    assert reference["trained"] is True
+    assert reference["same_windows_as_torch_models"] is True
+    assert reference["n_train"] == offline["offline"]["n_train"]
+    assert reference["n_test"] == offline["offline"]["n_test"]
+    assert len(reference["history"]) == 1
+    assert math_isfinite(reference["test_mse"])
+    assert reference["checkpoint_seed"] == reference["run_seed"]
+    assert reference["weights_changed_from_init"] or reference["best_epoch"] >= 1
+    assert reference["history_contract"] == mc.HISTORY_CONTRACT
+    assert pathlib.Path(reference["checkpoint_path"]).is_file()
+
     winners = mc.select_best_models(offline)
     assert set(winners) == MODEL_NAMES
     for name in MODEL_NAMES:
         assert winners[name]["selection_metric"] == "mean_best_test_mse_over_seeds"
         assert winners[name]["n_seeds"] == 3
+        assert winners[name]["user_seed"] in offline_seeds
+        assert winners[name]["checkpoint_seed"] == winners[name]["run_seed"]
+        assert winners[name]["config"]["seed"] == winners[name]["run_seed"]
 
     navigation = harness.run_navigation(
         winners, families=("flat",), hazards=(0.0,),
@@ -307,6 +407,22 @@ def test_tiny_sweep_and_paired_navigation(tmp_path):
         assert row["action"] == "TerrainGym.step(action=None)"
         assert isinstance(row["success"], bool)
         assert row["steps"] >= 1
+        assert row["trained_model"] is True
+    reference_rows = [
+        row for row in episodes if row["method"] == mc.REFERENCE_METHOD
+    ]
+    assert len(reference_rows) == 3
+    assert all(row["reference"] is True for row in reference_rows)
+    assert all(row["model_kind"] == "NumpyLTCNet" for row in reference_rows)
+    assert all(
+        row["prediction_source"] == "trained_8step_numpy_ltc_reference"
+        for row in reference_rows
+    )
+    assert all(row["history_contract"] == mc.HISTORY_CONTRACT for row in episodes)
+    assert navigation["navigation"]["reference"]["trained"] is True
+    assert navigation["navigation"]["reference"]["history_contract"] == mc.HISTORY_CONTRACT
+    assert "8-step rolling" in navigation["design"]["navigation_protocol"]
+    assert "optimiser" in navigation["design"]["remaining_asymmetry"]
     assert set(navigation["navigation"]["paired_vs_reference"]) == MODEL_NAMES
 
     combined = mc.merge_reports(offline, navigation)

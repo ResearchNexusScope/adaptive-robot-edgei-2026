@@ -197,7 +197,7 @@ LTC + CfC cells, offline prediction AND navigation-in-the-loop, larger CPU-only 
 controls from `hidden_size` — the harness must set BOTH keys deliberately so no grid points
 collapse; consider an `isinstance(model.rnn, ncps.torch.LTC/CfC)` guard to prove the continuous
 models are genuine in the sweep.
-| D-072 | Implement the offline + navigation comparison harness: larger sweep (multiple seeds + hyperparameter grid), standard metrics (test MSE/MAE, params, latency, convergence) and paired TerrainGym navigation runs through the same observation contract; strict JSON/Markdown reports. | `src/adaptive_robot/bench/model_compare.py` (new), `tests/test_model_compare.py` (new) | GATED (`gate_d072b` GREEN 240 passed/1 skipped; `.venv-research` 12 passed; CRITIC PASS after `_fmt` fix) |
+| D-072 | Implement the offline + navigation comparison harness: larger sweep (multiple seeds + hyperparameter grid), standard metrics (test MSE/MAE, params, latency, convergence) and paired TerrainGym navigation runs through the same observation contract; strict JSON/Markdown reports. | `src/adaptive_robot/bench/model_compare.py` (new), `tests/test_model_compare.py` (new) | GATED (`gate_d072d` GREEN 242 passed/1 skipped; `.venv-research` 14 passed; CRITIC PASS after reference/history fairness fixes) |
 
 **D-072 advisories for D-073:** full sweep is large (~45 trainings x 40 epochs + ~292k torch
 forwards) — stage it; verify per-config parameter counts differ for LTC (installed ncps uses the
