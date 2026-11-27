@@ -161,6 +161,20 @@ summary. Test MAE 0.0051 / RMSE 0.0065 on SYNTHETIC windows with real PEND-GDIS 
 not robot telemetry, not experimental data. EarlyStopping was configured but never triggered.
 | D-053 | Wire the hazard prior into the simulator (terrain families seeded from real hazard profiles) and document that the sensor windows are synthetic while hazard originates from real disaster records. | `src/adaptive_robot/sim/terrains.py`, `src/adaptive_robot/sim/gym.py` (hazard propagation), `docs/HAZARD_PRIOR.md` (new), `tests/test_hazard_gym.py` (new) | GATED (VERIFY `gate_d053b` GREEN, 212 tests; CRITIC PASS; wording advisories applied, final `gate_final_wave5` GREEN) |
 
+## Wave 6 — Benchmark the hazard-conditioned system (2026-11-27)
+
+| D-ID | Expectation | Files | Status |
+| --- | --- | --- | --- |
+| D-060 | Extend the paired benchmark runner + CLI with explicit hazard levels so episodes can be run at hazard 0 / 0.5 / 1.0. Cells become (family, seed, hazard); `hazard_prior` is recorded per episode and aggregates are available per hazard. No-hazard behaviour must remain bit-identical. | `src/adaptive_robot/bench/runner.py`, `src/adaptive_robot/bench/report.py`, `src/adaptive_robot/cli.py`, `tests/test_bench.py`, `tests/test_cli_bench.py` | GATED (VERIFY `gate_d060` GREEN, 220 tests; CRITIC PASS) |
+
+**D-060 advisories carried to D-061/D-063 (mandatory):** paired tests and wins are POOLED across
+hazard levels by design — use `aggregates["by_hazard"]` for per-severity means and label pooled
+statistics explicitly; hazard is a severity prior, NOT a geographic map; out-of-range CLI hazards
+are silently clamped to [0,1]; `hazard=0.0` is NOT the legacy no-hazard recipe.
+| D-061 | MOTHER-RUN: execute the hazard benchmark (3 families hills/rubble/soil x 3 hazards 0/0.5/1 x 5 seeds x 6 methods x 1800 steps) and save reports under `runs/benchmark_hazard/`. Critic audits honesty and paired statistics. | `runs/benchmark_hazard/*` (generated, gitignored) | PENDING (blocked until D-060 GATED) |
+| D-062 | MOTHER-RUN: in `.venv-tf`, measure float TFLite and INT8 inference latency and prediction agreement against the Keras model on the generated synthetic windows; write a provenance-tagged JSON under `runs/tf_training/`. Critic audits that no claim of navigation improvement is made. | `runs/tf_training/inference_report.json` (generated, gitignored) | PENDING |
+| D-063 | Write `docs/HAZARD_RESULTS.md` interpreting the ACTUAL hazard benchmark and TFLite measurements (support / do-not-support), with reproduce commands. | `docs/HAZARD_RESULTS.md` (new), `README.md` (pointer) | PENDING (blocked until D-061/D-062 GATED) |
+
 ## Swarm status: Wave 5 COMPLETE — all Ds GATED (D-050 through D-053)
 
 Real PEND-GDIS disaster events now drive a bounded hazard severity prior that scales the

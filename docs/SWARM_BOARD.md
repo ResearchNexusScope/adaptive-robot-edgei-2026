@@ -179,3 +179,6 @@ Fresh CRITIC PASS: loss curve genuinely reconstructed from 70 log-derived epoch 
 
 **[59 | 2026-11-27] GATE → Wave 5 COMPLETE — mother (all Ds GATED)**
 D-053 passed after one fix: the `gate` family's roughness was invariant to patch size, so an explicit, documented roughness multiplier (0.6+0.8*h) was added for all non-flat families; flat stays featureless. Final CRITIC PASS with wording advisories applied (gym docstring and HAZARD_PRIOR.md no longer overstate monotonicity). `gate_final_wave5`: 212 tests, simulate comparison_pass=true, verify 9/9 PASS. Committing and pushing to ResearchNexusScope.
+
+**[60 | 2026-11-27] REQUEST → user — mother (Wave 6 opened)**
+User confirmed they want the hazard-conditioned system benchmarked. Wave 6: D-060 hazard-aware paired runner + CLI, D-061 mother-run real benchmark (3 families x 3 hazards x 5 seeds x 6 methods x 1800 steps), D-062 TFLite latency/agreement in .venv-tf, D-063 honest results doc. All through VERIFY + Critic gates.

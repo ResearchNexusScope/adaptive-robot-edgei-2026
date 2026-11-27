@@ -18,6 +18,15 @@ never averaged, ranked or tested together with the fair methods.
 The gym's actual ``SimConfig`` is injected into ``StaticLTCBaseline(config=...)``
 so the frozen-LTC ablation cannot silently use different controller constants.
 
+Hazard levels (D-060)
+---------------------
+When ``hazards`` are supplied the cell key becomes ``(family, seed, hazard)``
+and each gym is built and reset with that matched severity. The gym publishes
+one bounded float ``hazard_prior`` per episode; it is copied into the row only
+for hazard runs, and per-(method, family, hazard) means are added under
+``aggregates["by_hazard"]``. With ``hazards=None`` the legacy hazard-free
+protocol, cell keys, report bytes and info whitelist are unchanged.
+
 Statistics and their limits are documented in ``design`` and ``limitations``
 of the produced report; no p-value is emitted when a test cannot be computed.
 """
@@ -33,7 +42,7 @@ import numpy as np
 from ..baselines import FAIR_BASELINES, OracleBaseline, StaticLTCBaseline, make_baselines
 from ..config import SimConfig, to_dict, with_overrides
 from ..sim.gym import TerrainGym
-from ..sim.terrains import TERRAIN_FAMILIES
+from ..sim.terrains import TERRAIN_FAMILIES, clamp_hazard
 
 # Name of the proposed (unprivileged) controller: the gym's default adaptive
 # path. It is kept distinct from every baseline name in the baseline registry.
@@ -49,6 +58,13 @@ PAIRED_METRICS: Tuple[str, ...] = ("success", "spl")
 # possible but not informative; it is withheld rather than reported as evidence.
 MIN_SIGN_TEST_NONZERO = 5
 _EPS = 1e-12
+
+
+def hazard_key(hazard: float) -> str:
+    """Canonical, deterministic JSON key for a clamped hazard severity."""
+
+    return str(float(hazard))
+
 
 _LIMITATIONS: Tuple[str, ...] = (
     "DWA limitation: the observation contract exposes one scalar minimum LiDAR "
@@ -289,7 +305,7 @@ class BenchmarkResult:
     def as_dict(self) -> Dict[str, Any]:
         """Return a JSON-friendly copy with explicit simulation provenance."""
 
-        return {
+        payload: Dict[str, Any] = {
             "schema_version": 1,
             "status": "simulated",
             "not_experimental_data": True,
@@ -304,6 +320,11 @@ class BenchmarkResult:
             "wins": self.wins,
             "limitations": list(self.limitations),
         }
+        # D-060: the top-level hazards key exists only for hazard runs, so the
+        # legacy hazard-free payload keeps exactly the same bytes as before.
+        if self.design.get("hazards") is not None:
+            payload["hazards"] = list(self.design["hazards"])
+        return payload
 
 
 # ---------------------------------------------------------------------------
@@ -318,6 +339,7 @@ class BenchmarkRunner:
         families: Optional[Iterable[str]] = None,
         seeds: Optional[Iterable[int]] = None,
         methods: Optional[Iterable[str]] = None,
+        hazards: Optional[Iterable[float]] = None,
     ) -> None:
         self.config = config
         if isinstance(families, str):
@@ -349,6 +371,22 @@ class BenchmarkRunner:
         # De-duplicate while preserving the documented method order.
         self.methods: Tuple[str, ...] = tuple(dict.fromkeys(requested))
 
+        # D-060: an explicit, bounded severity per cell. None is the legacy
+        # hazard-free protocol. clamp_hazard rejects non-finite input instead of
+        # quietly inventing a severity; clipping and de-duplication happen once
+        # here so every cell uses the exact same value.
+        self.hazards: Optional[Tuple[float, ...]] = None
+        if hazards is not None:
+            if isinstance(hazards, (int, float)) and not isinstance(hazards, bool):
+                hazards = (hazards,)
+            try:
+                requested_hazards = tuple(clamp_hazard(h) for h in hazards)
+            except ValueError as exc:
+                raise ValueError("hazards must be finite floats: %s" % exc) from exc
+            if not requested_hazards:
+                raise ValueError("at least one hazard is required")
+            self.hazards = tuple(dict.fromkeys(requested_hazards))
+
     # --------------------------------------------------------------- helpers
     def _resolve_seeds(self, episodes_per_cell: int) -> Tuple[int, ...]:
         n = int(episodes_per_cell)
@@ -372,6 +410,7 @@ class BenchmarkRunner:
         gym: TerrainGym,
         info: Mapping[str, Any],
         config: SimConfig,
+        hazard: Optional[float] = None,
     ) -> Dict[str, Any]:
         """Build one row exclusively from gym state and the final info dict."""
 
@@ -418,6 +457,10 @@ class BenchmarkRunner:
             "min_clearance_m": clearance if math.isfinite(clearance) else None,
         }
         row.update(condition_fields)
+        # D-060: the gym publishes hazard_prior only for hazard runs. Legacy
+        # rows keep the exact legacy key set (no new key, no null placeholder).
+        if hazard is not None:
+            row["hazard_prior"] = float(info.get("hazard_prior", hazard))
         return row
 
     @staticmethod
@@ -428,10 +471,14 @@ class BenchmarkRunner:
         method: str,
         baselines: Mapping[str, Any],
         config: SimConfig,
+        hazard: Optional[float] = None,
     ) -> Dict[str, Any]:
         # The gym is reset for EVERY method, including the oracle, before any
-        # controller acts. The identical seed also goes to baseline.reset().
-        observation = gym.reset(seed=seed, family=family)
+        # controller acts. The identical seed and hazard also go to
+        # baseline.reset() (the baselines' reset accepts seed/family only; the
+        # gym owns the matched severity). Passing hazard=None is a no-op in
+        # TerrainGym.reset, so legacy episodes are bit-identical.
+        observation = gym.reset(seed=seed, family=family, hazard=hazard)
         baseline = None
         if method != PROPOSED_METHOD:
             baseline = baselines[method]
@@ -446,7 +493,7 @@ class BenchmarkRunner:
         if not info:
             raise RuntimeError("episode produced no telemetry; check max_steps >= 1")
         return BenchmarkRunner._episode_row(
-            family, seed, method, method == ORACLE_NAME, gym, info, config
+            family, seed, method, method == ORACLE_NAME, gym, info, config, hazard
         )
 
     # -------------------------------------------------------------- aggregate
@@ -455,6 +502,7 @@ class BenchmarkRunner:
         episodes: Sequence[Dict[str, Any]],
         families: Sequence[str],
         methods: Sequence[str],
+        hazards: Optional[Sequence[float]] = None,
     ) -> Dict[str, Any]:
         out: Dict[str, Any] = {"fair": {}, "privileged": {}}
         for method in methods:
@@ -470,6 +518,34 @@ class BenchmarkRunner:
                     metric: _describe([row[metric] for row in rows])
                     for metric in AGGREGATE_METRICS
                 }
+        if hazards:
+            # D-060: additive section. The existing per-family/overall scopes
+            # above stay byte-identical; hazard means are keyed by scope then
+            # by the canonical severity string, and the oracle stays on its
+            # separate privileged track.
+            by_hazard: Dict[str, Any] = {"fair": {}, "privileged": {}}
+            for method in methods:
+                section = (
+                    by_hazard["privileged"] if method == ORACLE_NAME
+                    else by_hazard["fair"]
+                )
+                section[method] = {}
+                for scope in ("overall",) + tuple(families):
+                    section[method][scope] = {}
+                    for hazard in hazards:
+                        key = hazard_key(hazard)
+                        rows = [
+                            row for row in episodes
+                            if row["method"] == method
+                            and (scope == "overall" or row["family"] == scope)
+                            and row.get("hazard_prior") is not None
+                            and abs(float(row["hazard_prior"]) - float(hazard)) <= _EPS
+                        ]
+                        section[method][scope][key] = {
+                            metric: _describe([row[metric] for row in rows])
+                            for metric in AGGREGATE_METRICS
+                        }
+            out["by_hazard"] = by_hazard
         return out
 
     @staticmethod
@@ -480,8 +556,11 @@ class BenchmarkRunner:
     ) -> List[Dict[str, Any]]:
         if PROPOSED_METHOD not in {row["method"] for row in episodes}:
             return []
+        # D-060: hazard runs have several rows per (family, seed, method), so
+        # the pair key must include the recorded severity. Legacy rows carry no
+        # hazard_prior and therefore pair on None exactly as before.
         lookup = {
-            (row["family"], row["seed"], row["method"]): row
+            (row["family"], row["seed"], row.get("hazard_prior"), row["method"]): row
             for row in episodes
         }
         records: List[Dict[str, Any]] = []
@@ -494,7 +573,9 @@ class BenchmarkRunner:
                         for row in episodes:
                             if row["family"] != family or row["method"] != PROPOSED_METHOD:
                                 continue
-                            other = lookup.get((family, row["seed"], baseline))
+                            other = lookup.get((
+                                family, row["seed"], row.get("hazard_prior"), baseline
+                            ))
                             if other is not None:
                                 diffs.append(float(row[metric]) - float(other[metric]))
                     stats = _describe(diffs)
@@ -596,22 +677,33 @@ class BenchmarkRunner:
         fair_baselines_in_run = [m for m in self.methods if m in fair_names]
 
         episodes: List[Dict[str, Any]] = []
+        # Hazards=None yields the single implicit hazard-free cell, preserving
+        # the legacy loop order (family -> seed -> method) and every report byte.
+        cell_hazards = self.hazards if self.hazards is not None else (None,)
         for family in self.families:
-            for seed in seeds:
-                # ONE gym per paired cell, reused with a fresh reset per method.
-                gym = TerrainGym(config, family)
-                baselines = make_baselines(gym)  # binds the oracle to this gym
-                # D-030 integration: the ablation must use the gym's real
-                # controller constants, not SimConfig defaults.
-                for name, instance in list(baselines.items()):
-                    if isinstance(instance, StaticLTCBaseline):
-                        baselines[name] = StaticLTCBaseline(config=gym.config)
-                for method in self.methods:
-                    episodes.append(
-                        self._run_episode(gym, seed, family, method, baselines, config)
-                    )
+            for hazard in cell_hazards:
+                for seed in seeds:
+                    # ONE gym per paired cell, reused with a fresh reset per
+                    # method. The matched severity is set at construction and
+                    # again at every reset, so both proposed and baseline paths
+                    # in a cell drive the same terrain.
+                    gym = TerrainGym(config, family, hazard=hazard)
+                    baselines = make_baselines(gym)  # binds the oracle to this gym
+                    # D-030 integration: the ablation must use the gym's real
+                    # controller constants, not SimConfig defaults.
+                    for name, instance in list(baselines.items()):
+                        if isinstance(instance, StaticLTCBaseline):
+                            baselines[name] = StaticLTCBaseline(config=gym.config)
+                    for method in self.methods:
+                        episodes.append(
+                            self._run_episode(
+                                gym, seed, family, method, baselines, config, hazard
+                            )
+                        )
 
-        aggregates = self._aggregate_episodes(episodes, self.families, self.methods)
+        aggregates = self._aggregate_episodes(
+            episodes, self.families, self.methods, self.hazards
+        )
         paired = self._paired_tests(episodes, self.families, fair_baselines_in_run)
         wins = self._wins(aggregates, self.families, fair_in_run)
 
@@ -656,6 +748,33 @@ class BenchmarkRunner:
             "spl": "success * straight_line_start_goal / max(commanded_travel, reference)",
             "status": "simulated",
         }
+        if self.hazards is not None:
+            design["hazards"] = list(self.hazards)
+            design["cells"] = "family x seed x hazard (one gym per cell)"
+            design["protocol"] = (
+                "For every (family, seed, hazard) cell one TerrainGym is built "
+                "with that hazard and reset with the identical seed, family and "
+                "hazard before each method acts; all methods therefore see the "
+                "same seeded terrain at that severity. The oracle is bound to "
+                "that same gym but reported on a separate privileged track."
+            )
+            design["hazard_cell_protocol"] = (
+                "Each (family, seed, hazard) cell builds one TerrainGym with "
+                "hazard=h and resets it with the matched seed/family/hazard "
+                "before every method acts. Every method in a cell therefore "
+                "sees the identical terrain. hazard_prior is copied from the "
+                "gym's info into every per-episode row. Per-(method, family, "
+                "hazard) means are in aggregates['by_hazard']; the existing "
+                "per-family/overall means, paired tests and wins stay as they "
+                "were and are pooled over hazards."
+            )
+            design["hazard_provenance"] = (
+                "Hazard is a bounded severity prior derived from aggregated "
+                "real PEND-GDIS events, NOT a geographic map of this arena; "
+                "no event location is projected onto the world. Scaling the "
+                "procedural terrain recipe is a modelling choice, not a "
+                "measured property of a real disaster site or robot run."
+            )
         return BenchmarkResult(
             config=config,
             families=self.families,
@@ -672,5 +791,5 @@ class BenchmarkRunner:
 __all__ = [
     "BenchmarkRunner", "BenchmarkResult", "PROPOSED_METHOD", "ORACLE_NAME",
     "AGGREGATE_METRICS", "PAIRED_METRICS", "MIN_SIGN_TEST_NONZERO",
-    "compute_spl",
+    "compute_spl", "hazard_key",
 ]

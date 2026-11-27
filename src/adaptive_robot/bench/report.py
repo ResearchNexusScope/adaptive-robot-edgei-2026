@@ -17,6 +17,7 @@ from .runner import (
     ORACLE_NAME,
     PROPOSED_METHOD,
     BenchmarkResult,
+    hazard_key,
 )
 
 
@@ -101,6 +102,11 @@ def write_markdown(result: BenchmarkResult, path: Path | str) -> Path:
     lines.append("- Families: %s" % ", ".join(result.families))
     lines.append("- Paired episode seeds: %s" % ", ".join(str(s) for s in result.seeds))
     lines.append("- Episodes per cell: %s" % result.design.get("episodes_per_cell", "n/a"))
+    if result.design.get("hazards") is not None:
+        lines.append("- Hazard levels: %s (severity prior from real PEND-GDIS "
+                     "events; NOT a geographic map)" % ", ".join(
+                         str(float(h)) for h in result.design["hazards"]
+                     ))
     lines.append("- Per-cell control steps: %s" % result.config.max_steps)
     lines.append("- Proposed method: `%s` (%s)" % (
         PROPOSED_METHOD, result.methods.get("proposed_action", "")))
@@ -135,6 +141,31 @@ def write_markdown(result: BenchmarkResult, path: Path | str) -> Path:
             ])
     _table(lines, ["family", "method", "n", "success", "SPL", "time_s",
                    "energy_j", "collisions", "tipped", "adapter_bias"], main_rows)
+
+    hazards = result.design.get("hazards")
+    if hazards:
+        lines.append("## Hazard severity levels (measured, simulated)")
+        lines.append("")
+        lines.append("Hazard is a bounded severity prior derived from aggregated real "
+                     "PEND-GDIS events. It is **NOT a geographic map** of this arena: "
+                     "no event location is projected onto the world. It only scales the "
+                     "procedural terrain recipe. Each row below is a mean measured by "
+                     "the paired runner for that method and severity, pooled over the "
+                     "listed families; nothing is extrapolated or fabricated. The "
+                     "privileged oracle is excluded from these fair means.")
+        lines.append("")
+        hazard_rows = []
+        for hazard in hazards:
+            key = hazard_key(float(hazard))
+            for method in fair_methods:
+                group = result.aggregates["by_hazard"]["fair"][method]["overall"][key]
+                hazard_rows.append([
+                    key, method, group["success"]["n"],
+                    _stat(group["success"]), _stat(group["spl"]),
+                    _stat(group["time_s"]), _stat(group["collisions"]),
+                ])
+        _table(lines, ["hazard", "method", "n", "success", "SPL", "time_s",
+                       "collisions"], hazard_rows)
 
     lines.append("## Privileged upper bound (reported separately, not a fair comparison)")
     lines.append("")

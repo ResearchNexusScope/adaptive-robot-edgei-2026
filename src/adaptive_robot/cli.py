@@ -62,6 +62,9 @@ def build_parser() -> argparse.ArgumentParser:
                          help="explicit paired episode seeds (count must equal --episodes)")
     p_bench.add_argument("--methods", nargs="+", default=None,
                          help="controllers to include (default: proposed + fair baselines + oracle)")
+    p_bench.add_argument("--hazards", nargs="+", type=float, default=None,
+                         help="hazard severity levels in [0, 1], e.g. 0 0.5 1 "
+                              "(default: none, legacy hazard-free cells)")
     p_bench.add_argument("--episodes", type=int, default=5,
                          help="episodes per (family, seed) cell")
     p_bench.add_argument("--max-steps", type=int, default=None,
@@ -180,6 +183,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
             families=args.families,
             seeds=args.seeds,
             methods=args.methods,
+            hazards=args.hazards,
         )
         result = runner.run(args.episodes, max_steps=args.max_steps)
     except ValueError as exc:
@@ -200,7 +204,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
         }
         for method in fair
     }
-    print(json.dumps({
+    summary = {
         "status": result.design.get("status"),
         "families": list(result.families),
         "seeds": list(result.seeds),
@@ -208,7 +212,12 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
         "overall": overall,
         "json_report": str(json_path),
         "markdown_report": str(markdown_path),
-    }, indent=2))
+    }
+    # D-060: hazard levels appear in the printed summary only for hazard runs;
+    # the legacy no-hazard stdout stays byte-identical.
+    if result.design.get("hazards") is not None:
+        summary["hazards"] = list(result.design["hazards"])
+    print(json.dumps(summary, indent=2))
     return 0
 
 
