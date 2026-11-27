@@ -167,3 +167,9 @@ Fair re-run D-041 CRITIC PASS on honesty: proposed 0.667 success / 0.610 SPL, pu
 
 **[55 | 2026-11-27] REQUEST → user — mother (Wave 5 opened)**
 User supplied PEND-GDIS disaster-location data and the original TensorFlow train.py, chose "terrain hazard prior for the rover" as the target and "install TensorFlow, use supplied train.py" as the implementation. Python 3.14 has no TF wheel; Python 3.13 has TF 2.21, so a separate `.venv-tf` will be used. D-050 hazard field, D-051 dataset generation, D-052 mother-run TF training, D-053 simulator wiring.
+
+**[56 | 2026-11-27] GATE → D-050/D-051 — mother (both GATED)**
+`gate_d050_d051`: 191 tests passed, simulate comparison_pass=true, verify 9/9 PASS (server restart interrupted the first attempt after pytest; re-run completed cleanly). Both Critics PASS. D-050 parses 39,953 real events into a 0.5-degree hazard grid; D-051 generates 785 synthetic hazard-conditioned sensor windows with SHA-256 provenance and explicit not-real flags. Committed as `0af732c`.
+
+**[57 | 2026-11-27] REPORT → D-052 — mother (TF training run complete, Critic running)**
+`.venv-tf` (Python 3.13) has TF 2.21. Supplied train.py.x-python ran SHMS (best ltc_units=64/dense1=16/dense2=16/lr≈0.00119), all 70 final epochs (EarlyStopping configured but never triggered), saved ltcnn_model.keras + model.tflite, then crashed on a cp1252 Unicode print during INT8 conversion — the supplied script did not complete end-to-end. Mother wrote a limited `finish_artifacts.py` that performs only INT8 conversion, a prediction plot, a loss curve reconstructed from the real per-epoch values in shms_training.log, and a provenance summary (no re-training); final test MAE 0.0051, RMSE 0.0065, INT8 model 21,672 bytes, synthetic/not-real flags + CSV SHA propagated. Critic auditing provenance.

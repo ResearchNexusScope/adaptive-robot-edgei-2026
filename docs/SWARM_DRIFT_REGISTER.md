@@ -152,7 +152,13 @@ into the training directory and propagate `synthetic_sensor_windows=true`, `not_
 and the source CSV SHA-256 from `dataset_metadata.json` into the run log/report so no artifact is
 characterised as trained on real robot telemetry. Severity weights are a modelling choice, not
 PEND-GDIS ground truth — restate this in D-052/D-053 docs.
-| D-052 | MOTHER-RUN: install TF 2.21 in `.venv-tf` (Python 3.13), run the supplied `train.py.x-python` on the generated arrays, capture `ltcnn_model.keras`, `model.tflite`, `model_int8.tflite`, loss/pred plots and SHMS log under `runs/tf_training/`. Critic audits artifacts and provenance. | `runs/tf_training/*` (generated, gitignored) | PENDING (blocked until D-050/D-051 GATED) |
+| D-052 | MOTHER-RUN: install TF 2.21 in `.venv-tf` (Python 3.13), run the supplied `train.py.x-python` on the generated arrays, capture `ltcnn_model.keras`, `model.tflite`, `model_int8.tflite`, loss/pred plots and SHMS log under `runs/tf_training/`. Critic audits artifacts and provenance. | `runs/tf_training/*` (generated, gitignored), board disclosure | GATED (fresh CRITIC PASS after log-derived loss curve and artifact-authorship disclosures) |
+
+**D-052 honest outcome:** supplied script did NOT finish end-to-end (cp1252 emoji crash after float
+TFLite export); a disclosed mother-authored `finish_artifacts.py` completed INT8 conversion, the
+prediction plot, a loss curve reconstructed from the 70 real per-epoch log values, and a provenance
+summary. Test MAE 0.0051 / RMSE 0.0065 on SYNTHETIC windows with real PEND-GDIS hazard targets —
+not robot telemetry, not experimental data. EarlyStopping was configured but never triggered.
 | D-053 | Wire the hazard prior into the simulator (terrain families seeded from real hazard profiles) and document that the sensor windows are synthetic while hazard originates from real disaster records. | `src/adaptive_robot/sim/terrains.py`, `docs/HAZARD_PRIOR.md` (new), `tests/test_hazard_gym.py` (new) | PENDING (blocked until D-052 GATED) |
 
 ## Swarm status: Wave 4 COMPLETE — all Ds GATED (D-040 through D-044)
