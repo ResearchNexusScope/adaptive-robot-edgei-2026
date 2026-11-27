@@ -203,8 +203,15 @@ models are genuine in the sweep.
 forwards) — stage it; verify per-config parameter counts differ for LTC (installed ncps uses the
 `units` fallback); `checkpoint_seed` is the user seed while the SHA-derived `run_seed` is in
 `config.seed` — document this when reporting.
-| D-073 | MOTHER-RUN: execute the offline + navigation sweep across all models with multiple seeds, save reports under `runs/model_research/`, Critic audit for honesty and no cross-model bias. | `runs/model_research/*` (generated, gitignored) | PENDING |
-| D-074 | Write `docs/MODEL_BENCHMARK.md` with the actual results, what they support/refute, and reproduce commands. No claim that synthetic training implies real-world superiority. | `docs/MODEL_BENCHMARK.md` (new), `README.md` (pointer) | PENDING |
+| D-073 | MOTHER-RUN: execute the offline + navigation sweep across all models with multiple seeds, save reports under `runs/model_research/`, Critic audit for honesty and no cross-model bias. | `runs/model_research/*` (generated, gitignored) | GATED (final CRITIC PASS; 45 offline runs, 162 nav episodes, effective cap 1800) |
+| D-074 | Write `docs/MODEL_BENCHMARK.md` with the actual results, what they support/refute, and reproduce commands. No claim that synthetic training implies real-world superiority. | `docs/MODEL_BENCHMARK.md` (new), `README.md` (pointer) | GATED (CRITIC PASS; four text-only wording fixes applied; `gate_final_wave7` GREEN 243 tests) |
+
+## Swarm status: Wave 7 COMPLETE — all Ds GATED (D-070 through D-074)
+
+Genuine ODE-based LTC and closed-form CfC from official `ncps` were trained and compared against
+LSTM/GRU/RNN and a trained NumPy reference on synthetic PEND-GDIS hazard windows, both offline and
+in navigation. Honest conclusion: CfC wins offline prediction, but no model — including real LTC —
+shows a navigation advantage; all six are near-tied. See `docs/MODEL_BENCHMARK.md`.
 
 ## Swarm status: Wave 6 COMPLETE — all Ds GATED (D-060 through D-063)
 

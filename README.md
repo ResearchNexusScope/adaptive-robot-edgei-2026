@@ -80,6 +80,7 @@ stacked-ensemble/LTCNN discrepancy.
 
 For the new simulated terrain benchmark (a separate run, not these paper targets), see [`docs/RESULTS.md`](docs/RESULTS.md).
 For the hazard-conditioned simulated benchmark and TFLite deployment measurements, see [`docs/HAZARD_RESULTS.md`](docs/HAZARD_RESULTS.md).
+For the official-`ncps` LTC/CfC research-model comparison on synthetic hazard windows, see [`docs/MODEL_BENCHMARK.md`](docs/MODEL_BENCHMARK.md).
 
 ## Tests
 

@@ -205,3 +205,10 @@ LSTM 0.58 ms, LTC 8.59 ms. BUT the NumPy reference column scored 0.000 success /
 because `gym.model_factory=None` gives it a FRESH UNTRAINED NumpyLTCNet while torch models were
 trained. Discarded as invalid; D-072 remediation dispatched to train the reference on the same
 windows, then the sweep will be re-run.
+
+**[67 | 2026-11-28] GATE → D-073 — mother (GATED after final Critic PASS)**
+Definitive sweep re-run with trained 8-step NumPy reference and an effective 1800-step cap:
+offline MSE CfC 0.000264 best, real ODE-LTC 0.08621 worst, NumPy ref 0.03046; navigation nearly
+tied (ref 0.815/0.764, LSTM 0.815/0.763, all torch models ~0.778/0.73). Paired SPL gaps are tiny
+and statistically detectable but NOT practically meaningful. Final `gate_d072e`: 243 tests GREEN;
+`.venv-research` 15 tests GREEN. D-074 writing `docs/MODEL_BENCHMARK.md`.
