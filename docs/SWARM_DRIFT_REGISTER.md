@@ -133,6 +133,28 @@ honestly documented as lookahead-distance/pose telemetry. Oracle remains privile
 sampling for speed only and excluded from fair statistics. Fair enough to re-run D-041.
 | D-042 | Write `docs/RESULTS.md` interpreting the ACTUAL numbers produced by D-041: what each metric means, what the comparisons support and do not support, limitations, and how to reproduce. No overstated novelty claims. | `docs/RESULTS.md` (new), `README.md` (pointer only), `docs/BENCHMARK.md` (pointer + caveats) | GATED (VERIFY `gate_d042` GREEN, 176 tests; CRITIC PASS) |
 
+## Wave 5 — PEND-GDIS real disaster hazard prior + TensorFlow LTC (2026-11-27)
+
+Source files in `C:\Users\sugee\Downloads`: `pend-gdis-1960-2018-disasterlocations-*.zip`
+(39,953 events, 8 types, 1960-2018, lat/lon), `pend-gdis-1960-2018-priogrid-key-csv.zip`
+(geo_id -> gid), and `train.py.x-python` (identical to `legacy/train.py`). Extracted CSVs are in
+`data/external/` (gitignored). TensorFlow has no 3.14 wheel; Python 3.13 has TF 2.21, so a
+dedicated `.venv-tf` (3.13) will run the supplied Keras/SHMS pipeline.
+
+| D-ID | Expectation | Files | Status |
+| --- | --- | --- | --- |
+| D-050 | Real-data hazard field from PEND-GDIS CSV: parse events, weight disaster types by severity with recency decay, aggregate onto a 0.5-degree lat/lon grid, expose bounded `hazard_at(lat, lon)` and a public summary. No fabricated rows. | `src/adaptive_robot/hazard.py` (new), `tests/test_hazard.py` (new) | GATED (VERIFY `gate_d050_d051` GREEN, 191 tests; CRITIC PASS) |
+| D-051 | Generate `X_norm.npy` / `y_norm.npy` from the hazard field using the repo's documented 8-feature rover contract: 8-step windows whose roughness/slip/tilt/lidar reflect real hazard severity, with continuous hazard target in [0,1]. Deterministic; provenance documented. | `scripts/generate_hazard_dataset.py` (new), `tests/test_hazard_dataset.py` (new) | GATED (VERIFY `gate_d050_d051` GREEN, 191 tests; CRITIC PASS) |
+
+**D-051 Critic handoff to D-052 (mandatory):** the supplied `train.py.x-python` loads
+`X_norm.npy`/`y_norm.npy` by bare relative name from its CWD. D-052 must copy the generated arrays
+into the training directory and propagate `synthetic_sensor_windows=true`, `not_real_robot_data=true`
+and the source CSV SHA-256 from `dataset_metadata.json` into the run log/report so no artifact is
+characterised as trained on real robot telemetry. Severity weights are a modelling choice, not
+PEND-GDIS ground truth — restate this in D-052/D-053 docs.
+| D-052 | MOTHER-RUN: install TF 2.21 in `.venv-tf` (Python 3.13), run the supplied `train.py.x-python` on the generated arrays, capture `ltcnn_model.keras`, `model.tflite`, `model_int8.tflite`, loss/pred plots and SHMS log under `runs/tf_training/`. Critic audits artifacts and provenance. | `runs/tf_training/*` (generated, gitignored) | PENDING (blocked until D-050/D-051 GATED) |
+| D-053 | Wire the hazard prior into the simulator (terrain families seeded from real hazard profiles) and document that the sensor windows are synthetic while hazard originates from real disaster records. | `src/adaptive_robot/sim/terrains.py`, `docs/HAZARD_PRIOR.md` (new), `tests/test_hazard_gym.py` (new) | PENDING (blocked until D-052 GATED) |
+
 ## Swarm status: Wave 4 COMPLETE — all Ds GATED (D-040 through D-044)
 
 The comparison was actually executed with a fair comparator and reported honestly. Headline: the

@@ -164,3 +164,6 @@ Behaviour is correct (baselines follow obs[1] heading error to the same A* waypo
 
 **[54 | 2026-11-24] GATE → Wave 4 COMPLETE — mother (all Ds GATED)**
 Fair re-run D-041 CRITIC PASS on honesty: proposed 0.667 success / 0.610 SPL, pure pursuit 1.000 / 0.934, DWA 0.933 / 0.861; significant paired differences are in the WORSE direction (pure pursuit SPL −0.324, p=6.1e-5); only benefit is vs static LTC (SPL +0.253, p=0.0386). D-042 CRITIC PASS: `docs/RESULTS.md` states the loss plainly, refuted claims explicit, all numbers verified against JSON, 40 paired tests (corrected mother's estimate). Final `gate_d042` GREEN (176 tests). Wave 4 committed.
+
+**[55 | 2026-11-27] REQUEST → user — mother (Wave 5 opened)**
+User supplied PEND-GDIS disaster-location data and the original TensorFlow train.py, chose "terrain hazard prior for the rover" as the target and "install TensorFlow, use supplied train.py" as the implementation. Python 3.14 has no TF wheel; Python 3.13 has TF 2.21, so a separate `.venv-tf` will be used. D-050 hazard field, D-051 dataset generation, D-052 mother-run TF training, D-053 simulator wiring.
