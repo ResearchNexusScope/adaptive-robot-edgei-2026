@@ -197,7 +197,12 @@ LTC + CfC cells, offline prediction AND navigation-in-the-loop, larger CPU-only 
 controls from `hidden_size` — the harness must set BOTH keys deliberately so no grid points
 collapse; consider an `isinstance(model.rnn, ncps.torch.LTC/CfC)` guard to prove the continuous
 models are genuine in the sweep.
-| D-072 | Implement the offline + navigation comparison harness: larger sweep (multiple seeds + hyperparameter grid), standard metrics (test MSE/MAE, params, latency, convergence) and paired TerrainGym navigation runs through the same observation contract; strict JSON/Markdown reports. | `src/adaptive_robot/bench/model_compare.py` (new), `tests/test_model_compare.py` (new) | PENDING |
+| D-072 | Implement the offline + navigation comparison harness: larger sweep (multiple seeds + hyperparameter grid), standard metrics (test MSE/MAE, params, latency, convergence) and paired TerrainGym navigation runs through the same observation contract; strict JSON/Markdown reports. | `src/adaptive_robot/bench/model_compare.py` (new), `tests/test_model_compare.py` (new) | GATED (`gate_d072b` GREEN 240 passed/1 skipped; `.venv-research` 12 passed; CRITIC PASS after `_fmt` fix) |
+
+**D-072 advisories for D-073:** full sweep is large (~45 trainings x 40 epochs + ~292k torch
+forwards) — stage it; verify per-config parameter counts differ for LTC (installed ncps uses the
+`units` fallback); `checkpoint_seed` is the user seed while the SHA-derived `run_seed` is in
+`config.seed` — document this when reporting.
 | D-073 | MOTHER-RUN: execute the offline + navigation sweep across all models with multiple seeds, save reports under `runs/model_research/`, Critic audit for honesty and no cross-model bias. | `runs/model_research/*` (generated, gitignored) | PENDING |
 | D-074 | Write `docs/MODEL_BENCHMARK.md` with the actual results, what they support/refute, and reproduce commands. No claim that synthetic training implies real-world superiority. | `docs/MODEL_BENCHMARK.md` (new), `README.md` (pointer) | PENDING |
 
