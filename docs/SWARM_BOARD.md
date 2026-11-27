@@ -173,3 +173,9 @@ User supplied PEND-GDIS disaster-location data and the original TensorFlow train
 
 **[57 | 2026-11-27] REPORT → D-052 — mother (TF training run complete, Critic running)**
 `.venv-tf` (Python 3.13) has TF 2.21. Supplied train.py.x-python ran SHMS (best ltc_units=64/dense1=16/dense2=16/lr≈0.00119), all 70 final epochs (EarlyStopping configured but never triggered), saved ltcnn_model.keras + model.tflite, then crashed on a cp1252 Unicode print during INT8 conversion — the supplied script did not complete end-to-end. Mother wrote a limited `finish_artifacts.py` that performs only INT8 conversion, a prediction plot, a loss curve reconstructed from the real per-epoch values in shms_training.log, and a provenance summary (no re-training); final test MAE 0.0051, RMSE 0.0065, INT8 model 21,672 bytes, synthetic/not-real flags + CSV SHA propagated. Critic auditing provenance.
+
+**[58 | 2026-11-27] GATE → D-052 — mother (GATED)**
+Fresh CRITIC PASS: loss curve genuinely reconstructed from 70 log-derived epoch pairs, artifact authorship and non-completion disclosures accurate, synthetic/not-real flags intact, no fabricated numbers. Committed as `5f56334`. D-053 dispatched to wire the hazard prior into the simulator with honest documentation.
+
+**[59 | 2026-11-27] GATE → Wave 5 COMPLETE — mother (all Ds GATED)**
+D-053 passed after one fix: the `gate` family's roughness was invariant to patch size, so an explicit, documented roughness multiplier (0.6+0.8*h) was added for all non-flat families; flat stays featureless. Final CRITIC PASS with wording advisories applied (gym docstring and HAZARD_PRIOR.md no longer overstate monotonicity). `gate_final_wave5`: 212 tests, simulate comparison_pass=true, verify 9/9 PASS. Committing and pushing to ResearchNexusScope.

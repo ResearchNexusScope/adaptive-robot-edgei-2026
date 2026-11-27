@@ -159,7 +159,15 @@ TFLite export); a disclosed mother-authored `finish_artifacts.py` completed INT8
 prediction plot, a loss curve reconstructed from the 70 real per-epoch log values, and a provenance
 summary. Test MAE 0.0051 / RMSE 0.0065 on SYNTHETIC windows with real PEND-GDIS hazard targets —
 not robot telemetry, not experimental data. EarlyStopping was configured but never triggered.
-| D-053 | Wire the hazard prior into the simulator (terrain families seeded from real hazard profiles) and document that the sensor windows are synthetic while hazard originates from real disaster records. | `src/adaptive_robot/sim/terrains.py`, `docs/HAZARD_PRIOR.md` (new), `tests/test_hazard_gym.py` (new) | PENDING (blocked until D-052 GATED) |
+| D-053 | Wire the hazard prior into the simulator (terrain families seeded from real hazard profiles) and document that the sensor windows are synthetic while hazard originates from real disaster records. | `src/adaptive_robot/sim/terrains.py`, `src/adaptive_robot/sim/gym.py` (hazard propagation), `docs/HAZARD_PRIOR.md` (new), `tests/test_hazard_gym.py` (new) | GATED (VERIFY `gate_d053b` GREEN, 212 tests; CRITIC PASS; wording advisories applied, final `gate_final_wave5` GREEN) |
+
+## Swarm status: Wave 5 COMPLETE — all Ds GATED (D-050 through D-053)
+
+Real PEND-GDIS disaster events now drive a bounded hazard severity prior that scales the
+simulator's terrain recipe; a TensorFlow LTC model was trained on SYNTHETIC sensor windows whose
+targets come from those real events, with Keras/float TFLite/INT8 artifacts and full provenance.
+The legacy 9/9 paper-target checks and all 212 tests pass. Nothing here is real robot telemetry or
+experimental data; the TFLite model has NOT been benchmarked in the rover control loop.
 
 ## Swarm status: Wave 4 COMPLETE — all Ds GATED (D-040 through D-044)
 

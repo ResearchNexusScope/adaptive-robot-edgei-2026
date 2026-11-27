@@ -66,6 +66,16 @@ occupancy-grid A* path as four finite scalars (``pose_x``, ``pose_y``,
 ``path_target_x``, ``path_target_y``). That path is planned from the public
 world occupancy grid only; it contains no hidden terrain height/soil samples,
 seed or gap parameter.
+
+Hazard prior (D-053)
+--------------------
+An optional ``hazard`` severity in [0, 1] may be supplied at construction or at
+``reset``. It comes from aggregated real PEND-GDIS events and scales terrain
+amplitude, patch granularity and roughness (see :mod:`sim.terrains`); it is a
+scalar severity prior, not a geographic map of this arena. When supplied, info
+carries one extra bounded float, ``hazard_prior``.
+For a gym with no hazard the info key set is exactly the legacy whitelist, so
+existing comparator tests are unchanged.
 """
 
 from __future__ import annotations
@@ -88,7 +98,7 @@ from .sensors import SensorSuite
 from .slam import SLAMMapper
 from .terrain import TerrainField
 from .terrain_id import TerrainIdentifier
-from .terrains import make_terrain
+from .terrains import clamp_hazard, make_terrain, terrain_config_for_hazard
 from .world import paper_scenario
 
 Action = Tuple[float, float]
@@ -179,10 +189,16 @@ class TerrainGym:
         config: SimConfig,
         family: str = "hills",
         model: Optional[Any] = None,
+        hazard: Optional[float] = None,
     ) -> None:
         self.config = config
         self.family = str(family)
         self.model_factory = model
+        # Optional real-event severity prior. None means the legacy terrain
+        # recipe and the exact legacy info whitelist.
+        self._hazard: Optional[float] = None
+        if hazard is not None:
+            self._hazard = clamp_hazard(hazard)
         self._seed = int(config.seed)
         self._terminated = False
         self._truncated = False
@@ -237,13 +253,20 @@ class TerrainGym:
         self,
         seed: Optional[int] = None,
         family: Optional[str] = None,
+        hazard: Optional[float] = None,
     ) -> np.ndarray:
-        """Start a fresh, fully seeded episode and return its observation."""
+        """Start a fresh, fully seeded episode and return its observation.
+
+        ``hazard`` overrides any severity supplied at construction; when
+        omitted the current value (possibly None) is reused.
+        """
 
         if seed is not None:
             self._seed = int(seed)
         if family is not None:
             self.family = str(family)
+        if hazard is not None:
+            self._hazard = clamp_hazard(hazard)
 
         cfg = with_overrides(
             self.config,
@@ -258,7 +281,15 @@ class TerrainGym:
         self._slam_rng = _stream(self._seed, 2)
         self._reset_rng = _stream(self._seed, 3)
 
-        self._terrain = make_terrain(self.family, cfg)
+        # Only the terrain recipe is hazard-scaled. Robot, sensors, controller
+        # and planner keep cfg unchanged; the field itself stays private and
+        # reaches the rover solely through local point samples.
+        terrain_cfg = (
+            terrain_config_for_hazard(cfg, self._hazard)
+            if self._hazard is not None
+            else cfg
+        )
+        self._terrain = make_terrain(self.family, terrain_cfg)
         self._world = paper_scenario(cfg, self._seed % 100000)
         self._path = plan_path(self._world)
         if len(self._path) < 2:
@@ -494,6 +525,11 @@ class TerrainGym:
                 self._adapter is not None and condition is not None
             ) else 0.0,
         }
+        # D-053: the real-event severity prior is public only for hazard runs;
+        # a default gym keeps the exact legacy info whitelist. It is one
+        # bounded float, never a grid, seed, array or event location.
+        if self._hazard is not None:
+            info["hazard_prior"] = float(self._hazard)
         return info
 
 

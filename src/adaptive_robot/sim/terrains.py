@@ -13,6 +13,7 @@ always produce the same field, while different families get independent noise.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Tuple
 
 import numpy as np
@@ -352,15 +353,152 @@ _BUILDERS = {
 }
 
 
+# ---------------------------------------------------------------- hazard prior
+# A hazard value here is a bounded SEVERITY PRIOR computed from aggregated REAL
+# PEND-GDIS disaster events (see adaptive_robot.hazard). It is NOT a geographic
+# map of this 24 m arena: no disaster latitude/longitude is projected onto the
+# world and no event location places a particular obstacle. The disaster-type
+# weights in hazard.DISASTER_WEIGHTS are a modelling choice, not a PEND-GDIS
+# ground-truth severity measurement. The amplitude/patch/roughness scaling below
+# is also a modelling choice: it sets how rough an episode's procedural terrain
+# should be, not a measured property of any real disaster site or robot run.
+
+HAZARD_AMP_BASE_SCALE = 0.4
+HAZARD_AMP_SEVERITY_SPAN = 1.6
+HAZARD_PATCH_BASE_SCALE = 1.25
+HAZARD_PATCH_SEVERITY_SPAN = 0.50
+HAZARD_ROUGH_BASE_SCALE = 0.6
+HAZARD_ROUGH_SEVERITY_SPAN = 0.8
+_MIN_HAZARD_PATCH = 0.05
+# Height layers are already clipped to this envelope in make_terrain.
+_MAX_HAZARD_AMPLITUDE = MAX_HEIGHT
+
+# Internal recipe annotation carried by configs returned from
+# terrain_config_for_hazard. It is NOT a SimConfig dataclass field, is never
+# exposed through obs/info, and only lets make_terrain reproduce the exact same
+# field when it is called directly with a hazard-scaled config.
+_ROUGHNESS_SCALE_ATTR = "_hazard_roughness_scale"
+
+
+def clamp_hazard(hazard: float) -> float:
+    """Return a finite severity prior clipped to [0, 1].
+
+    Non-finite or non-numeric input raises ValueError instead of silently
+    substituting a severity, which would fabricate a prior with no real-event
+    provenance. Finite values outside [0, 1] are clipped to the valid range.
+    """
+
+    try:
+        value = float(hazard)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("hazard must be a finite float in [0, 1]") from exc
+    if not math.isfinite(value):
+        raise ValueError("hazard must be a finite float in [0, 1]")
+    return float(min(1.0, max(0.0, value)))
+
+
+def _roughness_scale_for_hazard(hazard: float) -> float:
+    """Explicit severity-to-roughness scale: 0.6 at h=0, 1.4 at h=1.
+
+    This is a modelling choice like the amplitude/patch mapping, not a measured
+    property of a real disaster site or robot terrain.
+    """
+
+    return HAZARD_ROUGH_BASE_SCALE + HAZARD_ROUGH_SEVERITY_SPAN * clamp_hazard(hazard)
+
+
+def terrain_config_for_hazard(config: SimConfig, hazard: float) -> SimConfig:
+    """Return a terrain config whose roughness scales with a hazard prior.
+
+    ``hazard`` is the bounded severity of a real PEND-GDIS event's 0.5-degree
+    cell, NOT a coordinate, map or measurement of this 24 m arena. The mapping
+    (constants above are explicit modelling choices) is::
+
+        h          = clamp_hazard(hazard)                          # [0, 1]
+        amplitude  = clip(config.terrain_amplitude * (0.4 + 1.6*h), 0, 2.0 m)
+        patch_size = max(0.05, config.terrain_patch_size * (1.25 - 0.50*h))
+        roughness_scale = 0.6 + 0.8*h                              # applied by make_terrain
+
+    Amplitude rises monotonically with severity (bounded by the simulator's
+    height envelope); patch size falls monotonically, placing more fine-grained
+    roughness patches in the same arena. The explicit roughness scale is a
+    modelling choice too: it multiplies the generated roughness layer so every
+    non-flat family, including `gate`, responds monotonically to severity. It is
+    NOT a measured property of a real disaster site or robot terrain. All
+    dataclass fields, including the seeds, are copied unchanged, so severity
+    changes the terrain recipe but never the RNG streams. The roughness scale is
+    carried only as a private recipe annotation (not a SimConfig field and never
+    in obs/info) so calling `make_terrain` directly with this config reproduces
+    exactly the same field as `make_hazard_terrain`. This does not make the
+    hazard a robot measurement and does not make the event weights ground truth.
+    """
+
+    h = clamp_hazard(hazard)
+    base_amplitude = max(0.0, float(config.terrain_amplitude))
+    amplitude = base_amplitude * (
+        HAZARD_AMP_BASE_SCALE + HAZARD_AMP_SEVERITY_SPAN * h
+    )
+    amplitude = min(_MAX_HAZARD_AMPLITUDE, max(0.0, amplitude))
+
+    base_patch = max(_MIN_HAZARD_PATCH, float(config.terrain_patch_size))
+    patch = base_patch * (
+        HAZARD_PATCH_BASE_SCALE - HAZARD_PATCH_SEVERITY_SPAN * h
+    )
+    patch = max(_MIN_HAZARD_PATCH, patch)
+
+    scaled = replace(
+        config,
+        terrain_amplitude=amplitude,
+        terrain_patch_size=patch,
+    )
+    # Private recipe annotation, not a SimConfig dataclass field. It lets a
+    # direct make_terrain(family, scaled_config) call reproduce the exact same
+    # field as make_hazard_terrain; it never enters obs/info or any public view.
+    object.__setattr__(scaled, _ROUGHNESS_SCALE_ATTR, _roughness_scale_for_hazard(h))
+    return scaled
+
+
+def make_hazard_terrain(
+    family: str,
+    hazard: float,
+    config: SimConfig,
+) -> TerrainField:
+    """Build ``family`` with terrain parameters scaled by a real-event prior.
+
+    Uses the same seeded, private ``TerrainField`` recipe as :func:`make_terrain`;
+    amplitude, patch granularity and (for every non-flat family) the explicit
+    roughness layer scale ``0.6 + 0.8*h`` change with ``hazard``. That scale is a
+    modelling choice, not a measured property of a real disaster site. The
+    hazard is a severity prior from aggregated real PEND-GDIS events, not a
+    geographic map of the arena, and the severity weights are a modelling choice.
+    ``flat`` stays featureless: no roughness or height is fabricated there.
+    """
+
+    h = clamp_hazard(hazard)
+    return make_terrain(
+        family,
+        terrain_config_for_hazard(config, h),
+        roughness_scale=_roughness_scale_for_hazard(h),
+    )
+
+
 def make_terrain(
     family: str,
     config: SimConfig,
     size: float | None = None,
+    roughness_scale: float | None = None,
 ) -> TerrainField:
     """Build a reproducible hidden terrain field for ``family``.
 
     ``size`` defaults to ``config.grid_size``.  Unknown families raise
     ``ValueError`` rather than silently falling back to flat ground.
+
+    ``roughness_scale`` is an optional multiplier on the generated roughness
+    layer, applied in the final sanitation block and clipped to [0, 1]. ``None``
+    (the default) uses the private recipe annotation set by
+    :func:`terrain_config_for_hazard`, or 1.0 for an ordinary config, so every
+    existing caller is bit-identical. The ``flat`` family is never scaled and
+    stays featureless.
     """
 
     family = str(family).strip().lower()
@@ -378,6 +516,13 @@ def make_terrain(
     patch = max(0.05, float(config.terrain_patch_size))
     gap = max(0.10, float(config.narrow_gap))
 
+    if roughness_scale is None:
+        effective_scale = float(getattr(config, _ROUGHNESS_SCALE_ATTR, 1.0))
+    else:
+        effective_scale = float(roughness_scale)
+    if not math.isfinite(effective_scale):
+        raise ValueError("roughness_scale must be finite")
+
     n, _, xx, yy = _grid(world_size, resolution)
     data = _BUILDERS[family](
         _blank(n), n, xx, yy, world_size, amplitude, patch, gap,
@@ -387,7 +532,12 @@ def make_terrain(
     # Final sanitation keeps every layer inside its documented envelope.
     data["height"] = np.clip(data["height"], -MAX_HEIGHT, MAX_HEIGHT)
     data["friction"] = np.clip(data["friction"], 0.0, 1.0)
-    data["roughness"] = np.clip(data["roughness"], 0.0, 1.0)
+    if family != "flat":
+        data["roughness"] = np.clip(
+            data["roughness"] * effective_scale, 0.0, 1.0
+        )
+    else:
+        data["roughness"] = np.clip(data["roughness"], 0.0, 1.0)
     data["step"] = np.clip(np.abs(data["step"]), 0.0, MAX_HEIGHT)
     data["soil"] = np.clip(data["soil"], 0, len(SOIL_NAMES) - 1).astype(np.int8)
     data["blocked"] = np.asarray(data["blocked"], dtype=bool)
@@ -405,4 +555,10 @@ def make_terrain(
     )
 
 
-__all__ = ["TERRAIN_FAMILIES", "make_terrain"]
+__all__ = [
+    "TERRAIN_FAMILIES",
+    "make_terrain",
+    "clamp_hazard",
+    "terrain_config_for_hazard",
+    "make_hazard_terrain",
+]
