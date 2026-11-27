@@ -17,9 +17,10 @@ import numpy as np
 import pytest
 
 from adaptive_robot.bench import model_compare as mc
-from adaptive_robot.config import ModelConfig
+from adaptive_robot.config import ModelConfig, SimConfig
 from adaptive_robot.core.model import NumpyLTCNet
 from adaptive_robot.models import research_models as rm
+from adaptive_robot.sim.gym import TerrainGym
 
 MODEL_NAMES = {"ltc_ncp", "cfc", "lstm", "gru", "rnn"}
 RESEARCH_AVAILABLE = bool(mc.TORCH_AVAILABLE and mc.NCPS_AVAILABLE)
@@ -286,6 +287,30 @@ def test_rolling_window_predictor_contract(monkeypatch):
         predictor.predict(np.zeros(7))
 
 
+def test_effective_navigation_config_honours_requested_step_cap():
+    baseline = SimConfig()
+    assert baseline.max_steps == 1000
+    effective = mc.effective_navigation_config(baseline, 4)
+    assert effective.max_steps == 4
+    assert baseline.max_steps == 1000  # frozen original untouched
+
+    class FakeNumpyModel:
+        def predict(self, x):
+            return np.array([0.5])
+
+    gym = TerrainGym(effective, "flat", hazard=0.0)
+    gym.model_factory = mc.NumpyRollingPredictor(FakeNumpyModel(), 8)
+    gym.reset(seed=101, family="flat", hazard=0.0)
+    steps = 0
+    for _ in range(effective.max_steps):
+        _obs, _reward, terminated, truncated, _info = gym.step(action=None)
+        steps += 1
+        if terminated or truncated:
+            break
+    assert steps <= 4
+    assert gym.config.max_steps == 4
+
+
 def test_report_schema_and_strict_json(tmp_path):
     report = mc.report_skeleton()
     report["offline"] = {"runs": [], "aggregates": {}, "best_models": {}}
@@ -304,7 +329,7 @@ def test_report_schema_and_strict_json(tmp_path):
     assert loaded["not_experimental_data"] is True
     assert loaded["synthetic_sensor_windows"] is True
     assert loaded["not_real_robot_data"] is True
-    assert loaded["d_id"] == "D-072"
+    assert loaded["d_id"] == "D-072/D-073"
     assert loaded["probe_non_finite"] is None
     assert loaded["provenance"]["source_csv_sha256"]
     assert loaded["provenance"]["environment"]["torch_version"]
@@ -332,20 +357,41 @@ def test_merge_reports_rejects_divergent_provenance():
 
 def test_markdown_writer_has_main_tables_and_no_spin(tmp_path):
     report = mc.report_skeleton()
+    report["provenance"]["dataset_shapes"] = {"X": [785, 8, 8], "y": [785]}
     report["offline"] = {
         "seeds": [1, 2, 3], "n_train": 38, "n_test": 10,
-        "epoch_budget": 40, "runs": [], "aggregates": {"by_model": {}},
+        "epoch_budget": 40,
+        "runs": [
+            {"model": "ltc_ncp", "guard_passed": True,
+             "cell_module": "ncps.torch.LTC"},
+            {"model": "cfc", "guard_passed": True,
+             "cell_module": "ncps.torch.CfC"},
+        ],
+        "aggregates": {"by_model": {}},
         "best_models": {},
+        "reference": {"test_mse": 0.0304},
     }
     report["navigation"] = {
         "families": ["flat"], "hazards": [0.0], "seeds": [101, 102],
-        "max_steps": 4, "episodes": [], "aggregates": {"by_method": {}},
-        "paired_vs_reference": {},
+        "max_steps": 4, "effective_max_steps": 4,
+        "episodes": [], "aggregates": {"by_method": {}},
+        "paired_vs_reference": {
+            "lstm": {"spl": {"n_pairs": 3, "mean_difference": -0.2,
+                             "n_positive": 0, "n_negative": 3,
+                             "sign_test_p": 1.2e-5, "computable": True,
+                             "note": "exact two-sided sign test"}}
+        },
     }
     path = mc.write_markdown(report, tmp_path / "report.md")
     text = path.read_text(encoding="utf-8")
+    assert "D-072/D-073" in text
     assert "simulated (not experimental data)" in text
     assert "numpy_adaptive_reference" in text
+    assert "[785, 8, 8]" in text
+    assert "ncps.torch.LTC" in text and "ncps.torch.CfC" in text
+    assert "2/2 continuous-time runs passed" in text
+    assert "1.20e-05" in text
+    assert "optimistically biased" in text
     assert "What these numbers support" in text
     assert "What these numbers do not support" in text
     assert "not in the navigation loop" in text
@@ -371,6 +417,12 @@ def test_tiny_sweep_and_paired_navigation(tmp_path):
         assert len(row["history"]) == 1
         assert "hidden_size" in row["config"] and "units" in row["config"]
         assert math_isfinite(row["best_test_mse"])
+        assert "learning_rate_note" in row
+        if row["model"] in ("ltc_ncp", "cfc"):
+            assert row["guard_passed"] is True
+            expected = "LTC" if row["model"] == "ltc_ncp" else "CfC"
+            assert row["cell_module"].startswith("ncps.torch.")
+            assert row["cell_module"].endswith("." + expected)
 
     reference = offline["offline"]["reference"]
     assert reference["trained"] is True
@@ -419,6 +471,8 @@ def test_tiny_sweep_and_paired_navigation(tmp_path):
         for row in reference_rows
     )
     assert all(row["history_contract"] == mc.HISTORY_CONTRACT for row in episodes)
+    assert navigation["navigation"]["effective_max_steps"] == 4
+    assert all(row["steps"] <= 4 for row in episodes)
     assert navigation["navigation"]["reference"]["trained"] is True
     assert navigation["navigation"]["reference"]["history_contract"] == mc.HISTORY_CONTRACT
     assert "8-step rolling" in navigation["design"]["navigation_protocol"]

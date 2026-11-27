@@ -1,4 +1,4 @@
-"""Offline + navigation comparison harness for research sequence models (D-072).
+"""Offline + navigation comparison harness for research sequence models (D-072/D-073).
 
 This module implements the *measurement harness*, not a table of results. Every
 number it emits is obtained by training a real model from
@@ -53,6 +53,7 @@ import json
 import math
 import time
 from collections import deque
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -73,6 +74,7 @@ __all__ = [
     "validate_dataset", "validate_best_models", "validate_reference_descriptor",
     "select_best_models",
     "merge_reports", "write_json", "write_markdown", "report_skeleton",
+    "effective_navigation_config",
 ]
 
 SCHEMA_VERSION = 1
@@ -125,6 +127,10 @@ _LIMITATIONS: Tuple[str, ...] = (
     "(the NumPy reference is one default-config run, while each torch model uses "
     "its best-of-grid config by mean hold-out MSE over seeds); a gap cannot be "
     "attributed to architecture alone.",
+    "Selection used the held-out test set: the best config is chosen by mean "
+    "test MSE over seeds and the reported best MSE is the minimum over epochs "
+    "on that same test set. Headline MSE is therefore optimistically biased and "
+    "is NOT an unbiased generalization estimate.",
 )
 
 _NAV_METRICS: Tuple[str, ...] = (
@@ -501,6 +507,16 @@ def _normalize_hazards(hazards: Any) -> Optional[Tuple[float, ...]]:
     return tuple(dict.fromkeys(values))
 
 
+def effective_navigation_config(config: SimConfig, max_steps: int) -> SimConfig:
+    """Return the actual config used by navigation with the requested cap.
+
+    ``TerrainGym`` reads ``config.max_steps`` for truncation, so passing the
+    constructor's default config would silently ignore a larger requested cap.
+    """
+
+    return replace(config, max_steps=_positive_int(max_steps, "max_steps"))
+
+
 # ---------------------------------------------------------------------------
 # Rolling-window adapter used by the gym
 # ---------------------------------------------------------------------------
@@ -644,14 +660,14 @@ class ModelComparison:
         provenance = self._provenance()
         return {
             "schema_version": SCHEMA_VERSION,
-            "d_id": "D-072",
+            "d_id": "D-072/D-073",
             "status": "simulated",
             "not_experimental_data": True,
             "synthetic_sensor_windows": True,
             "not_real_robot_data": True,
             "provenance": provenance,
             "design": {
-                "d_id": "D-072",
+                "d_id": "D-072/D-073",
                 "offline_protocol": (
                     "Deterministic hold-out (test_size=0.2, random_state=42); every "
                     "model x capacity/LR grid point x seed trains with Adam on MSE "
@@ -670,6 +686,11 @@ class ModelComparison:
                     "NumpyLTCNet is ever used as a control."
                 ),
                 "history_contract": HISTORY_CONTRACT,
+                "max_steps_contract": (
+                    "Navigation builds the gym from dataclasses.replace(config, "
+                    "max_steps=requested_steps), so the requested cap is the real "
+                    "truncation limit rather than the SimConfig default."
+                ),
                 "remaining_asymmetry": (
                     "History length and training windows are now matched. The remaining "
                     "asymmetries are the optimiser (NumpyLTCNet analytic-gradient "
@@ -747,17 +768,23 @@ class ModelComparison:
         torch = research_models._import_torch()
         model = research_models.build_model(name, dict(model_config))
         cell_type: Optional[str] = None
+        cell_module: Optional[str] = None
+        guard_passed: Optional[bool] = None
         if name in ("ltc_ncp", "cfc"):
             # Prove the continuous-time models really come from official ncps
-            # rather than the repository's simplified discrete LTC layer.
+            # rather than the repository's simplified discrete LTC layer. The
+            # full module path and the pass flag are persisted in the run row
+            # so the report carries the evidence, not just a class name.
             rnn = getattr(model, "rnn", None)
             cell_type = type(rnn).__name__ if rnn is not None else None
             module_name = type(rnn).__module__ if rnn is not None else ""
             expected = "LTC" if name == "ltc_ncp" else "CfC"
-            if not module_name.startswith("ncps") or cell_type != expected:
+            cell_module = "%s.%s" % (module_name, cell_type)
+            guard_passed = bool(module_name.startswith("ncps") and cell_type == expected)
+            if not guard_passed:
                 raise RuntimeError(
-                    "%s is not backed by ncps.torch.%s (got %s.%s)"
-                    % (name, expected, module_name, cell_type)
+                    "%s is not backed by ncps.torch.%s (got %s)"
+                    % (name, expected, cell_module)
                 )
         optimizer = torch.optim.Adam(model.parameters(), lr=float(learning_rate))
         n_train = int(train_x.shape[0])
@@ -806,6 +833,8 @@ class ModelComparison:
         row: Dict[str, Any] = {
             "model": name,
             "cell_type": cell_type,
+            "cell_module": cell_module,
+            "guard_passed": guard_passed,
             "best_epoch": best["epoch"],
             "best_test_mse": float(best["test_mse"]),
             "best_test_mae": float(best["test_mae"]),
@@ -950,6 +979,10 @@ class ModelComparison:
                         "run_seed": run_seed,
                         "config": effective,
                         "learning_rate": float(point["learning_rate"]),
+                        "learning_rate_note": (
+                            "fit() uses learning_rate (Adam); any model-config/default "
+                            "lr field is informational only and is not used by this harness."
+                        ),
                         "n_train": int(train_x.shape[0]),
                         "n_test": int(test_x.shape[0]),
                     })
@@ -1332,6 +1365,7 @@ class ModelComparison:
             descriptor = self._last_offline["offline"].get("reference")
         reference_model = self.resolve_reference(descriptor, self._reference_model)
         checkpoints = self._resolve_checkpoints(checked)
+        effective_config = effective_navigation_config(self.config, steps)
         episodes: List[Dict[str, Any]] = []
         cell_hazards = hazard_values if hazard_values is not None else (None,)
         for family in family_values:
@@ -1339,7 +1373,7 @@ class ModelComparison:
                 # One gym per cell, reused for every method and seed. Terrain is
                 # a pure function of config/family/seed/hazard, so this is the
                 # same paired protocol used by BenchmarkRunner.
-                gym = TerrainGym(self.config, family, hazard=hazard)
+                gym = TerrainGym(effective_config, family, hazard=hazard)
                 for method in METHOD_ORDER:
                     model_config = None
                     predictor: Optional[RollingWindowPredictor] = None
@@ -1370,10 +1404,16 @@ class ModelComparison:
                             )
                             if terminated or truncated:
                                 break
-                        episodes.append(self._navigation_row(
-                            gym, family, hazard, seed, method, gym.config,
+                        row = self._navigation_row(
+                            gym, family, hazard, seed, method, effective_config,
                             model_config, info,
-                        ))
+                        )
+                        if int(row["steps"]) > int(effective_config.max_steps):
+                            raise RuntimeError(
+                                "episode exceeded effective max_steps=%d"
+                                % int(effective_config.max_steps)
+                            )
+                        episodes.append(row)
 
         report = self._base_report()
         report["section"] = "navigation"
@@ -1382,6 +1422,7 @@ class ModelComparison:
             "hazards": None if hazard_values is None else list(hazard_values),
             "seeds": list(seed_values),
             "max_steps": steps,
+            "effective_max_steps": int(effective_config.max_steps),
             "methods": list(METHOD_ORDER),
             "reference_method": REFERENCE_METHOD,
             "reference": validate_reference_descriptor(descriptor),
@@ -1459,6 +1500,22 @@ def _fmt(value: Any, digits: int = 5) -> str:
     return str(value)
 
 
+def _fmt_p(value: Any) -> str:
+    """Render small p-values in scientific notation instead of 0.00000."""
+
+    if value is None:
+        return "n/a"
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return "n/a"
+    if not math.isfinite(number):
+        return "n/a"
+    if 0.0 < number < 1.0e-4:
+        return "%.2e" % number
+    return _fmt(number, 5)
+
+
 def _stat(stats: Mapping[str, Any], digits: int = 5) -> str:
     if not isinstance(stats, Mapping) or stats.get("mean") is None:
         return "n/a"
@@ -1484,7 +1541,7 @@ def write_markdown(report: Mapping[str, Any], path: Path | str) -> Path:
     provenance = report.get("provenance", {})
     design = report.get("design", {})
     lines: List[str] = [
-        "# Research model comparison (D-072)",
+        "# Research model comparison (D-072/D-073)",
         "",
         "**Status: simulated (not experimental data).** All figures are produced "
         "by the deterministic TerrainGym and by training on synthetic windows; "
@@ -1496,7 +1553,10 @@ def write_markdown(report: Mapping[str, Any], path: Path | str) -> Path:
         "",
         "- Source CSV SHA-256: `%s`"
         % provenance.get("source_csv_sha256", "n/a"),
-        "- Dataset shapes: `%s`" % json.dumps(provenance.get("shapes", {}), sort_keys=True),
+        "- Dataset shapes: `%s`" % json.dumps(
+            provenance.get("dataset_shapes", provenance.get("shapes", {})),
+            sort_keys=True,
+        ),
         "- Dataset schema version: %s" % _fmt(provenance.get("dataset_schema_version")),
         "- Exact research environment: `%s`" % json.dumps(
             provenance.get("environment", {}), sort_keys=True
@@ -1550,6 +1610,57 @@ def write_markdown(report: Mapping[str, Any], path: Path | str) -> Path:
         _table(lines, ["model", "best config", "runs", "best test MSE",
                        "best test MAE", "last test MSE", "ms/window",
                        "params", "epochs to threshold"], rows)
+
+        guard_runs = [
+            row for row in offline.get("runs", [])
+            if row.get("model") in ("ltc_ncp", "cfc")
+        ]
+        guard_passed = [
+            row for row in guard_runs if row.get("guard_passed") is True
+        ]
+        guard_modules = sorted({
+            str(row.get("cell_module")) for row in guard_passed
+            if row.get("cell_module")
+        })
+        lines.append(
+            "- Official ncps guard: %d/%d continuous-time runs passed "
+            "(cell modules: %s)."
+            % (len(guard_passed), len(guard_runs),
+               ", ".join(guard_modules) if guard_modules else "n/a")
+        )
+        lines.append("")
+
+        reference = offline.get("reference", {})
+        if isinstance(reference, Mapping) and reference.get("test_mse") is not None:
+            reference_mse = float(reference["test_mse"])
+            means = {}
+            for name in MODEL_NAMES:
+                stats = by_model.get(name, {}).get("overall", {}).get(
+                    "best_test_mse", {}
+                )
+                if stats.get("mean") is not None:
+                    means[name] = float(stats["mean"])
+            better = [name for name, value in means.items() if reference_mse < value]
+            worse = [name for name, value in means.items() if reference_mse > value]
+            lines.append(
+                "Trained NumPy reference hold-out MSE: %s." % _fmt(reference_mse)
+            )
+            if better or worse:
+                lines.append(
+                    "Against the torch models' mean best test MSE, the trained NumPy "
+                    "reference is **LOWER (better)** than %s and **HIGHER (worse)** "
+                    "than %s. This is a measured comparison on this sweep, not a "
+                    "claim that it is worse than every torch model."
+                    % (
+                        ", ".join(
+                            "%s (%s)" % (name, _fmt(means[name])) for name in better
+                        ) or "none",
+                        ", ".join(
+                            "%s (%s)" % (name, _fmt(means[name])) for name in worse
+                        ) or "none",
+                    )
+                )
+            lines.append("")
 
     navigation = report.get("navigation")
     if isinstance(navigation, Mapping):
@@ -1606,7 +1717,7 @@ def write_markdown(report: Mapping[str, Any], path: Path | str) -> Path:
                     _fmt(stats.get("mean_difference")),
                     "%s / %s" % (stats.get("n_positive", "n/a"),
                                  stats.get("n_negative", "n/a")),
-                    _fmt(stats.get("sign_test_p")) if stats.get("computable") else "n/a",
+                    _fmt_p(stats.get("sign_test_p")) if stats.get("computable") else "n/a",
                     stats.get("note", ""),
                 ])
         _table(lines, ["model", "metric", "pairs", "mean diff", "+/-",
@@ -1636,6 +1747,9 @@ def write_markdown(report: Mapping[str, Any], path: Path | str) -> Path:
         "- No attribution of a navigation gap to architecture alone: all "
         "methods share the same controller and sensors, but their trained "
         "weights come from one synthetic hold-out split and one grid point.",
+        "- No unbiased generalization estimate from the headline MSE: config "
+        "selection used mean test MSE over seeds and the best MSE is the minimum "
+        "over epochs on that same held-out set, so it is optimistically biased.",
         "",
         "## Limitations",
         "",
