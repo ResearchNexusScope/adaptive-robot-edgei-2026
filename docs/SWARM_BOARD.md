@@ -191,3 +191,9 @@ Real 3x3x5x6x1800-step hazard benchmark completed (315 episodes). Pooled: propos
 
 **[63 | 2026-11-27] GATE → Wave 6 COMPLETE — mother (all Ds GATED)**
 D-063 CRITIC PASS; two text nits fixed (1800 is a cap, not every episode's steps; non-finite hazards rejected rather than clamped). `gate_final_wave6`: 221 tests, simulate comparison_pass=true, verify 9/9 PASS. Committing and pushing to ResearchNexusScope.
+
+**[64 | 2026-11-28] REQUEST → user — mother (Wave 7 opened)**
+User asked to build completely adaptive real RNN / real LTC as per global standards and test against it, ignoring paper biases. Choices: official ncps LTC+CfC cells; offline + navigation comparison; larger CPU-only sweep. D-070..D-074 registered with VERIFY + Critic gates.
+
+**[65 | 2026-11-28] GATE → D-070 — mother (environment ready)**
+`.venv-research`: Python 3.13.15, torch 2.15.0+cpu, ncps 0.0.2, numpy 2.5.5, sklearn 1.9.1. Verified real `LTC(input_size=8, units=AutoNCP(8,1), return_sequences=False)` and `CfC(input_size=8, units=8, return_sequences=False)` forward + backward on (4,8,8) tensors; both return (output, states) tuples. Provenance at `runs/model_research/environment.json`. D-071 dispatched with these exact APIs.

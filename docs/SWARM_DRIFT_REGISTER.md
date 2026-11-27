@@ -182,6 +182,25 @@ benchmark, or navigation benefit. Python 3.13.15 / TF 2.21.0 recorded. The first
 invalid p50 (median prediction × 1000); corrected and re-audited before gating.
 | D-063 | Write `docs/HAZARD_RESULTS.md` interpreting the ACTUAL hazard benchmark and TFLite measurements (support / do-not-support), with reproduce commands. | `docs/HAZARD_RESULTS.md` (new), `README.md` (pointer) | GATED (CRITIC PASS; two text-only nits fixed; final `gate_final_wave6` GREEN, 221 tests) |
 
+## Wave 7 — Real LTC/CfC vs modern RNN controls (2026-11-28)
+
+User asked to abandon the paper's simplified discrete "LTC" and its SHMS bias, implement genuine
+continuous-time models to global standards, and compare them. Chosen scope: official `ncps`
+LTC + CfC cells, offline prediction AND navigation-in-the-loop, larger CPU-only sweep.
+
+| D-ID | Expectation | Files | Status |
+| --- | --- | --- | --- |
+| D-070 | MOTHER-RUN: create `.venv-research` (Python 3.13) with CPU PyTorch + `ncps`, verify real `LTCCell` and `CfCCell` forward/backward, record exact versions in a provenance JSON. | `.venv-research/` (gitignored), `runs/model_research/environment.json` | GATED (mother-run verified: torch 2.15.0+cpu, ncps 0.0.2, LTC/CfC forward+backward OK) |
+| D-071 | Implement model wrappers around official `ncps` LTC/NCP and CfC cells plus LSTM/GRU/vanilla-RNN controls, with one common `predict_windows` interface and lazy imports so the Python 3.14 test suite stays green. | `src/adaptive_robot/models/research_models.py` (new), `tests/test_research_models.py` (new) | GATED (`gate_d071b` GREEN, 229 tests; `.venv-research` torch tests 8/8; CRITIC PASS) |
+
+**D-071 advisories for D-072:** LTC-NCP capacity comes from `hidden_size`, CfC from `units`,
+controls from `hidden_size` — the harness must set BOTH keys deliberately so no grid points
+collapse; consider an `isinstance(model.rnn, ncps.torch.LTC/CfC)` guard to prove the continuous
+models are genuine in the sweep.
+| D-072 | Implement the offline + navigation comparison harness: larger sweep (multiple seeds + hyperparameter grid), standard metrics (test MSE/MAE, params, latency, convergence) and paired TerrainGym navigation runs through the same observation contract; strict JSON/Markdown reports. | `src/adaptive_robot/bench/model_compare.py` (new), `tests/test_model_compare.py` (new) | PENDING |
+| D-073 | MOTHER-RUN: execute the offline + navigation sweep across all models with multiple seeds, save reports under `runs/model_research/`, Critic audit for honesty and no cross-model bias. | `runs/model_research/*` (generated, gitignored) | PENDING |
+| D-074 | Write `docs/MODEL_BENCHMARK.md` with the actual results, what they support/refute, and reproduce commands. No claim that synthetic training implies real-world superiority. | `docs/MODEL_BENCHMARK.md` (new), `README.md` (pointer) | PENDING |
+
 ## Swarm status: Wave 6 COMPLETE — all Ds GATED (D-060 through D-063)
 
 The hazard-conditioned system was benchmarked for real (315 episodes) and the TFLite models were
