@@ -212,3 +212,11 @@ offline MSE CfC 0.000264 best, real ODE-LTC 0.08621 worst, NumPy ref 0.03046; na
 tied (ref 0.815/0.764, LSTM 0.815/0.763, all torch models ~0.778/0.73). Paired SPL gaps are tiny
 and statistically detectable but NOT practically meaningful. Final `gate_d072e`: 243 tests GREEN;
 `.venv-research` 15 tests GREEN. D-074 writing `docs/MODEL_BENCHMARK.md`.
+
+**[68 | 2026-11-28] REVIEW → external branch — mother (feature/ltc-performance-improvement @ a13e8e2)**
+Fetched and analysed in an isolated worktree. Verified: 243 tests PASS with gitignored data present;
+new BPTT gradients match finite differences; simulation accuracy 0.9809/mapping 0.9284 reproduce
+exactly. NOT reproduced: claim of 1.000 navigation success / 0.962 SPL — identical hazard benchmark
+gives proposed_adaptive 0.622/0.573 (master 0.644/0.594). Opened GitHub issues #1 (fixed-tau not
+true LTC), #2 (Keras/TFLite train-serve mismatch), #3 (no new tests), #4 (mojibake + misleading
+closed-loop wording), #5 (reproducibility request; comment with failing re-run added).
