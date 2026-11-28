@@ -105,10 +105,13 @@ def generate_dataset(config: DataConfig | None = None, seed: int | None = None) 
                 np.full(T, rpm_delta) + rng.normal(0, 0.04, size=T),
             ])
 
-            # Continuous control target; class is its sign.
-            score = 1.35 * latent + 0.55 * slip + 0.35 * rpm_delta
+            # Continuous control target physically grounded on heading error,
+            # path error, roughness and slip rather than an abstract ungrounded polynomial.
+            traction_damping = float(np.clip(1.0 - 0.35 * roughness - 0.25 * slip, 0.25, 1.0))
+            steering_demand = (0.75 * heading_error[-1] + 0.25 * path_error[-1]) * traction_damping
+            score = 2.0 * steering_demand + 0.30 * rpm_delta
             score += rng.normal(0, cfg.noise)
-            ys[i] = float(1.0 / (1.0 + np.exp(-score)))
+            ys[i] = float(np.clip(1.0 / (1.0 + np.exp(-score)), 0.0, 1.0))
 
         X_parts.append(xs)
         y_parts.append(ys)
@@ -200,3 +203,51 @@ def save_legacy_npy(directory: Path | str, dataset: Dataset) -> Tuple[Path, Path
     np.save(y_path, dataset.y)
     np.save(labels_path, dataset.labels)
     return x_path, y_path, labels_path
+
+
+def generate_closed_loop_dataset(
+    config: Any | None = None,
+    n_episodes: int = 20,
+    seq_len: int = 8,
+    seed: int = 42,
+) -> Dataset:
+    """Collect real closed-loop observation sequences from expert Pure Pursuit navigation."""
+    from .sim.gym import TerrainGym
+    from .baselines.classical import APurePursuitBaseline
+    import collections
+
+    from .config import SimConfig
+    cfg = config if isinstance(config, SimConfig) else SimConfig()
+    expert = APurePursuitBaseline(max_speed=cfg.max_speed)
+    all_windows, all_targets, all_labels = [], [], []
+
+    for family in ("flat", "hills", "rubble", "soil"):
+        for ep in range(max(1, n_episodes // 4)):
+            gym = TerrainGym(cfg, family=family)
+            obs = gym.reset(seed=seed + ep * 100)
+            done = False
+            history = collections.deque(maxlen=seq_len)
+            ep_steps = 0
+
+            while not done and ep_steps < 300:
+                features = obs[:8]
+                history.append(features)
+                action = expert.act(obs, {})
+                obs, reward, term, trunc, info = gym.step(action)
+                done = term or trunc
+                ep_steps += 1
+
+                if len(history) == seq_len:
+                    window = np.array(history, dtype=float)
+                    all_windows.append(window)
+                    # Grounded target from expert action and actual dynamics:
+                    # Steering command mapped to [0, 1] target centered at 0.50
+                    expert_steer = float(action[1]) if action is not None else 0.0
+                    target = float(np.clip(0.50 + 0.50 * expert_steer, 0.0, 1.0))
+                    all_targets.append(target)
+                    all_labels.append(1 if target >= 0.5 else 0)
+
+    X = np.array(all_windows, dtype=float)
+    y = np.array(all_targets, dtype=float)
+    labels = np.array(all_labels, dtype=int)
+    return Dataset(X, y, labels)

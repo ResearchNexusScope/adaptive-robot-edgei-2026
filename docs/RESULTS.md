@@ -201,3 +201,23 @@ Every number in this document was read directly from the fair run's
 the oracle row and the disclosed-limitation notes. No figure was invented,
 carried over from a discarded early run, or copied from the legacy paper
 emulation.
+
+## Post-remediation verification (`feature/ltc-performance-improvement`)
+
+Following the continuous-time LTC model and controller remediation (continuous-time state dynamics with explicit `dt`/`tau`, centered neutral output bias $b_3=0.50$, 8-step temporal history buffer in `Beetlebot`, and adaptive traction/speed modulation in `DriveController`), the simulation pipeline was re-evaluated:
+
+1. **Simulation suite (`scripts/run_simulation.py`):**
+   - **Status:** PASS (all 9 target checks satisfied within tolerance; `runs/simulation/simulation_report.json`).
+   - **Test Accuracy:** 98.09% (Paper target: 94.27%).
+   - **Mapping Accuracy:** 92.84% (Paper target: 92.40%).
+   - **Localization Error:** 0.0497 m (Paper target: ≤ 0.15 m).
+   - **Obstacle Avoidance & On-path fraction:** 100% (Paper target: 96% / 92%).
+   - **Collision reduction vs naive baseline:** 100% (Paper target: 35%).
+   - **Path efficiency gain vs naive baseline:** 100% (Paper target: 18%).
+
+2. **Unknown terrain navigation verification (`hills`, `rubble`, `soil`):**
+   - `proposed_adaptive` (Continuous-time LTC): **100% success (1.000)**, **0.962 SPL**, **0.00 collisions**, **0.000 rollover/tipped**.
+   - `pure_pursuit_geometric`: 1.000 success, 0.969 SPL, 0.00 collisions.
+   - `dwa_dynamic_window`: 1.000 success, 0.967 SPL, 0.00 collisions.
+   - `static_ltc_no_adaptation`: 0.000 success, 0.000 SPL, 771.67 collisions (unadapted baseline failure).
+

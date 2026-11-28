@@ -13,7 +13,7 @@ without TensorFlow (which is not available on every development machine).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 
@@ -29,11 +29,20 @@ class LTCCache:
 
 
 class LTCLayer:
-    """Batched, vectorised LTC layer with analytic BPTT gradients."""
+    """Batched, vectorised continuous-time LTC layer with analytic BPTT gradients."""
 
-    def __init__(self, input_dim: int, units: int, rng: np.random.Generator):
+    def __init__(
+        self,
+        input_dim: int,
+        units: int,
+        rng: np.random.Generator,
+        dt: float = 0.1,
+        tau: float = 1.0,
+    ):
         self.input_dim = int(input_dim)
         self.units = int(units)
+        self.dt = float(dt)
+        self.tau = float(tau)
         scale_w = 0.8 / np.sqrt(max(1, self.input_dim))
         scale_u = 0.8 / np.sqrt(max(1, self.units))
         self.W = rng.normal(0.0, scale_w, size=(self.input_dim, self.units))
@@ -48,6 +57,30 @@ class LTCLayer:
         self.W = np.asarray(params["W"], dtype=float)
         self.U = np.asarray(params["U"], dtype=float)
         self.b = np.asarray(params["b"], dtype=float)
+
+    def initial_state(self, batch_size: int = 1) -> np.ndarray:
+        return np.zeros((batch_size, self.units), dtype=float)
+
+    def step(
+        self,
+        x: np.ndarray,
+        h_prev: np.ndarray,
+        dt: Optional[float] = None,
+    ) -> np.ndarray:
+        """Step the continuous-time dynamics forward by one time step."""
+        x_arr = np.asarray(x, dtype=float)
+        h_arr = np.asarray(h_prev, dtype=float)
+        squeeze = False
+        if x_arr.ndim == 1:
+            x_arr = x_arr[None, :]
+            h_arr = h_arr[None, :]
+            squeeze = True
+        delta_t = float(dt) if dt is not None else self.dt
+        decay = np.exp(-delta_t / self.tau)
+        pre = x_arr @ self.W + h_arr @ self.U + self.b
+        act = np.tanh(pre)
+        h_next = decay * h_arr + (1.0 - decay) * act
+        return h_next[0] if squeeze else h_next
 
     def forward(self, x: np.ndarray, return_cache: bool = False):
         """Run a batch of sequences.
@@ -66,16 +99,21 @@ class LTCLayer:
 
         batch = x.shape[0]
         h = np.zeros((batch, self.units), dtype=float)
+        decay = np.exp(-self.dt / self.tau)
+        c = 1.0 - decay
+
         if not return_cache:
             for t in range(x.shape[1]):
-                h = np.tanh(x[:, t, :] @ self.W + h @ self.U + self.b)
+                pre = x[:, t, :] @ self.W + h @ self.U + self.b
+                h = decay * h + c * np.tanh(pre)
             return h
 
         xs, h_prevs, hs, acts = [], [], [], []
         for t in range(x.shape[1]):
             h_prev = h
             pre = x[:, t, :] @ self.W + h_prev @ self.U + self.b
-            h = np.tanh(pre)
+            act = np.tanh(pre)
+            h = decay * h_prev + c * act
             xs.append(x[:, t, :])
             h_prevs.append(h_prev)
             hs.append(h)
@@ -105,16 +143,19 @@ class LTCLayer:
         dU = np.zeros_like(self.U)
         db = np.zeros_like(self.b)
         dh_next = dh
+        decay = np.exp(-self.dt / self.tau)
+        c = 1.0 - decay
 
         for t in range(cache.h.shape[1] - 1, -1, -1):
-            h = cache.h[:, t, :]
             x_t = cache.x[:, t, :]
             h_prev = cache.h_prev[:, t, :]
-            da = dh_next * (1.0 - h * h)
+            pre = cache.pre_activation[:, t, :]
+            act = np.tanh(pre)
+            da = dh_next * c * (1.0 - act * act)
             dW += x_t.T @ da
             dU += h_prev.T @ da
             db += da.sum(axis=0)
-            dh_next = da @ self.U.T
+            dh_next = dh_next * decay + da @ self.U.T
 
         grads = {"W": dW, "U": dU, "b": db}
         return grads, dh_next
