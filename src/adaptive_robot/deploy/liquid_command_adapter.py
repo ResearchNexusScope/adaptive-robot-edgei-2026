@@ -49,8 +49,8 @@ class RobotCommand:
 
     command: str            # "left" | "forward" | "right"   (COMMANDS)
     steering: float         # continuous steering in [-1,1]
-    y_unit: float           # scalar in [0,1] fed to CommandMapper (Eq.18)
-    y_raw: float            # raw LTC output (unbounded; NOT itself a command)
+    y_unit: Optional[float]      # scalar in [0,1] fed to CommandMapper (Eq.18); None for non-scalar programs (e.g. DWA)
+    y_raw: Optional[float]       # raw model output (unbounded; NOT itself a command); None for non-scalar programs
     safe: bool              # independent safety verdict; model cannot set this
     trained: bool           # honest flag: was the readout trained?
     speed_scale: float      # 1.0 normally, <1.0 near obstacles
