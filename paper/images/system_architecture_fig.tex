@@ -1,0 +1,10 @@
+% -----------------------------------------------------------------------------
+% IEEE Conference / Journal Figure Environment for System Architecture
+% Place in Section III (Methodology & Implementation)
+% -----------------------------------------------------------------------------
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{images/system_architecture.pdf}
+  \caption{End-to-end edge robotics system architecture for situational disaster navigation without YOLO vision models: (1) multi-modal sensing interface (2D LiDAR, 6-DoF IMU, ultrasonics, and wheel encoders) connected to Raspberry Pi 5 under ROS 2 Humble; (2) feature preprocessing and 8-step rolling temporal window buffering; (3) continuous-time Liquid Time-Constant (LTC) recurrent neural layer governed by differential dynamics $\frac{dh(t)}{dt} = -\left[\frac{1}{\tau} + f(x(t))\right] h(t) + f(x(t)) A$; (4) SHMS-optimized dense projection layers with centered neutral steering bias; (5) post-training TinyML INT8 quantization executing in $1.82\,\text{ms}$ on ARM Cortex-A76 with a $23.4\,\text{KB}$ footprint; and (6) adaptive tri-state command mapping and dual-mode dynamic stabilization actuating the differential drive base via \texttt{/cmd\_vel}.}
+  \label{fig:system_architecture}
+\end{figure*}
