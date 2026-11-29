@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>lyra_terrain_adaptive</name>
+  <version>0.1.0</version>
+  <description>Terrain-aware speed AND direction governor for VEEROBOT BeetleBot. Publishes capped /cmd_vel_nav (lyra_cmd_vel_gate input) and Nav2 SpeedLimit. Separate ROS 2 Jazzy package; NOT hardware-tested; NOT claiming Nav2 MPPI (official FollowPath is RegulatedPurePursuit).</description>
+  <maintainer email="noreply@example.invalid">adaptive-robot</maintainer>
+  <license>MIT</license>
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>nav2_msgs</depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

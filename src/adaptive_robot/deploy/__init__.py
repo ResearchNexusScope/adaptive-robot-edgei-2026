@@ -30,3 +30,20 @@ __all__ = [
     "TerrainEstimate", "TerrainEstimator", "ScalarTerrainEstimator",
     "ConstantTerrainEstimator", "ExtendedKalmanFilter", "SkidSteerKinematics",
 ]
+from .terrain_governor import (
+    GovernorConfig,
+    TerrainPerception,
+    MotionResidual,
+    CommandLimits,
+    HysteresisLimiter,
+    LimitedCommand,
+    combine_limits,
+    compute_motion_residual,
+    limit_twist,
+    speed_limit_for_nav2,
+)
+__all__ += [
+    "GovernorConfig", "TerrainPerception", "MotionResidual", "CommandLimits",
+    "HysteresisLimiter", "LimitedCommand", "combine_limits",
+    "compute_motion_residual", "limit_twist", "speed_limit_for_nav2",
+]

@@ -1,0 +1,29 @@
+lyra_terrain_adaptive:
+  ros__parameters:
+    terrain_perception:
+      model_path: "/path/to/trained_terrain_artifacts"   # classifier.joblib, labels.json, config.json, report.json
+      camera_topic: "/camera/image_raw"
+      rate_hz: 3.0
+      stale_after_s: 1.0
+      roi_x: 0.0
+      roi_y: 0.45
+      roi_w: 1.0
+      roi_h: 0.45
+    terrain_motion_monitor:
+      cmd_topic: "/cmd_vel_nav_raw"
+      odom_topic: "/odom"
+      imu_topic: "/imu/data_raw"
+      wheel_rpm_topic: "/wheel_rpm"
+      full_scale_v: 0.15
+      full_scale_w: 0.35
+      nav_timeout_s: 1.0
+    terrain_adaptive_governor:
+      labels: "tiles,grass,gravel,rough"
+      nav_raw_topic: "/cmd_vel_nav_raw"
+      cmd_out_topic: "/cmd_vel_nav"
+      speed_limit_topic: "/speed_limit"
+      scan_topic: "/scan"
+      safety_distance: 0.35
+      nav_timeout_s: 0.5
+      rate_hz: 20.0
+      extra_safe: true
