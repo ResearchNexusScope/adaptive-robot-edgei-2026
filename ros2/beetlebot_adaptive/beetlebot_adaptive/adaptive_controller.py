@@ -46,15 +46,54 @@ class AdaptiveController(Node):
         self.declare_parameter("max_speed", 0.55)
         self.declare_parameter("seq_len", 8)
         self.declare_parameter("safety_distance", 0.35)
+        # Optional: use the genuine LTC model (`core.liquid`) instead of NumpyLTCNet.
+        self.declare_parameter("model_type", "numpy")          # "numpy" | "liquid"
+        self.declare_parameter("liquid_units", 16)
+        self.declare_parameter("liquid_seed", 0)
+        self.declare_parameter("liquid_output_mode", "tanh")   # "linear" | "tanh"
+        self.declare_parameter("liquid_unit_mode", "auto")     # see LiquidCommandAdapter
+        self.declare_parameter("liquid_trained", False)        # honest: not trained by default
 
-        model_path = Path(str(self.get_parameter("model_path").value)).expanduser()
-        self.model = NumpyLTCNet.load(model_path) if model_path.exists() else NumpyLTCNet(ModelConfig())
-        if not model_path.exists():
-            self.get_logger().warning("model file not found; using seeded weights")
         self.mapper = CommandMapper(
             float(self.get_parameter("alpha").value),
             float(self.get_parameter("beta").value),
         )
+        self.model_type = str(self.get_parameter("model_type").value)
+        self.liquid_adapter = None
+
+        model_path = Path(str(self.get_parameter("model_path").value)).expanduser()
+        if self.model_type == "liquid":
+            from adaptive_robot.core.liquid import make_liquid_ltc
+            from adaptive_robot.deploy.liquid_command_adapter import LiquidCommandAdapter
+
+            n_features = 8  # public 8-float sensor vector from features()
+            self.model = make_liquid_ltc(
+                input_dim=n_features,
+                units=int(self.get_parameter("liquid_units").value),
+                output_dim=1,
+                seed=int(self.get_parameter("liquid_seed").value),
+                output_mode=str(self.get_parameter("liquid_output_mode").value),
+                dt=0.05,
+            )
+            self.liquid_adapter = LiquidCommandAdapter(
+                self.model,
+                mapper=self.mapper,
+                output_index=0,
+                unit_mode=str(self.get_parameter("liquid_unit_mode").value),
+                trained=bool(self.get_parameter("liquid_trained").value),
+                safety_distance=float(self.get_parameter("safety_distance").value),
+                max_speed=float(self.get_parameter("max_speed").value),
+            )
+            self.get_logger().warning(
+                "model_type=liquid: UNTRAINED genuine LTC unless you trained the readout; "
+                "safe=false forces /cmd_vel to stop; NOT hardware-validated. "
+                "ROS carries the number; LiquidCommandAdapter defines its meaning."
+            )
+        else:
+            self.model_type = "numpy"
+            self.model = NumpyLTCNet.load(model_path) if model_path.exists() else NumpyLTCNet(ModelConfig())
+            if not model_path.exists():
+                self.get_logger().warning("model file not found; using seeded weights")
         self.seq_len = int(self.get_parameter("seq_len").value)
         self.max_speed = float(self.get_parameter("max_speed").value)
         self.safety_distance = float(self.get_parameter("safety_distance").value)
@@ -122,6 +161,9 @@ class AdaptiveController(Node):
         return np.stack(list(self.window))
 
     def tick(self) -> None:
+        if self.model_type == "liquid" and self.liquid_adapter is not None:
+            self._tick_liquid()
+            return
         x = self.features()[None, ...]
         y_pred = float(self.model.predict(x)[0])
         command = self.mapper.map(y_pred)
@@ -144,6 +186,37 @@ class AdaptiveController(Node):
         self.debug_pub.publish(Float32(data=y_pred))
         self.mode_pub.publish(Bool(data=abs(self.tilt) > 0.25))
         self.get_logger().debug(f"y={y_pred:.3f} command={command} v={linear:.2f} w={angular:.2f}")
+
+    def _tick_liquid(self) -> None:
+        """Genuine-LTC path: raw float -> explicit semantics -> safe Twist."""
+
+        assert self.liquid_adapter is not None
+        window = self.features()
+        err = 0.0
+        if self.goal is not None:
+            dx, dy = self.goal.x - self.pose[0], self.goal.y - self.pose[1]
+            desired = math.atan2(dy, dx)
+            err = math.atan2(math.sin(desired - self.pose[2]), math.cos(desired - self.pose[2]))
+        speed_scale = 1.0 if self.lidar_min > self.safety_distance else 0.25
+        rc = self.liquid_adapter.robot_command(
+            window,
+            obstacle_distance=self.lidar_min,
+            safety_distance=self.safety_distance,
+            max_speed=self.max_speed,
+            speed_scale=speed_scale,
+            heading_correction=1.6 * err,
+            goal_active=self.goal is not None,
+        )
+        twist = Twist()
+        twist.linear.x = rc.linear_x
+        twist.angular.z = rc.angular_z
+        self.cmd_pub.publish(twist)
+        self.debug_pub.publish(Float32(data=rc.y_unit))   # explicit y_unit semantic
+        self.mode_pub.publish(Bool(data=abs(self.tilt) > 0.25))
+        self.get_logger().debug(
+            f"y_raw={rc.y_raw:.3f} y_unit={rc.y_unit:.3f} command={rc.command} "
+            f"safe={rc.safe} v={rc.linear_x:.2f} w={rc.angular_z:.2f}"
+        )
 
 
 def main(args=None) -> None:
