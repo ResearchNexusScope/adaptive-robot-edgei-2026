@@ -93,6 +93,38 @@ def test_safety_independent_of_backend_and_model():
     assert rc2.safe is False and rc2.linear_x == 0.0
 
 
+def test_govind_pushed_multiple_models_all_registered():
+    reg = default_registry()
+    names = set(reg.names())
+    # NOT just one 'govind'. Govind's pushed work has several models:
+    for n in ("govind_numpy", "govind_keras", "govind_static_ltc",
+              "govind_ltc_ncp", "govind_cfc", "govind_lstm", "govind_gru", "govind_rnn"):
+        assert n in names, n
+    from adaptive_robot.deploy.hot_swap import GOVIND_RESEARCH_MODELS
+    assert set(GOVIND_RESEARCH_MODELS) == {"ltc_ncp", "cfc", "lstm", "gru", "rnn"}
+    # `govind_ltc_ncp` (official ncps ODE-LTC) is genuinely liquid,
+    # distinct from `govind_numpy` (Govind's fixed-tau LTCLayer NumpyLTCNet).
+    assert reg.create("govind_numpy", model=NumpyLTCNet(ModelConfig())).kind == \
+        "govind_fixed_tau_numpy_ltc_NOT_genuine_liquid"
+
+
+def test_govind_research_backend_scalar_via_predict_windows_fn():
+    from adaptive_robot.deploy.hot_swap import GovindResearchBackend
+    b = GovindResearchBackend(
+        model=object(), name="govind_cfc", trained=True,
+        predict_windows_fn=lambda model, arr: np.array([0.7]),
+    )
+    rc = b.robot_command(BackendContext(sequence=_seq(), obstacle_distance=10.0, goal_active=True))
+    assert rc.y_raw == 0.7 and rc.y_unit == 0.7 and rc.command == "right" and rc.safe is True
+    assert b.source == "feature/ltc-performance-improvement@a13e8e2"
+
+
+def test_govind_static_ltc_baseline_hot_swappable():
+    d = default_registry().create("govind_static_ltc")
+    assert d.name == "govind_static_ltc"
+    assert d.baseline.name == "static_ltc_no_adaptation"
+
+
 def test_hot_swap_register_custom_program():
     reg = default_registry()
     reg.register("mine", lambda **kw: CallableBackend(fn=lambda s: 0.9, name="mine", **kw))
