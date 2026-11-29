@@ -97,5 +97,5 @@ ROS package copy into `lyra_ws/src`; `colcon build --symlink-install`;
 
 Kinematic model, not full dynamic skid-steer; no friction cone; no balance; no
 raw STM32; no arm logic; `slip/traction` not auto-measured; `ScalarTerrainEstimator`
-hazard≠slip; `fit_readout` readout-only on my LTC; Govind branch not merged; no
+hazard≠slip; `fit_readout` readout-only on my LTC; Govind branch `e86f37b` merged (his models not validated/claimed best); no
 real-robot or superiority claim. `status=simulated`, `not_real_robot_data`.

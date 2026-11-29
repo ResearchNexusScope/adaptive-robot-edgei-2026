@@ -63,7 +63,7 @@ def test_govind_backend_is_honest_not_merged_not_genuine_liquid():
     b = GovindLTCBackend(model=NumpyLTCNet(ModelConfig()), name="govind")
     assert b.name == "govind"
     assert "NOT_genuine_liquid" in b.kind
-    assert b.source == "feature/ltc-performance-improvement@a13e8e2"
+    assert b.source == "feature/ltc-performance-improvement@e86f37b"
     assert b.trained is False
 
 
@@ -116,7 +116,7 @@ def test_govind_research_backend_scalar_via_predict_windows_fn():
     )
     rc = b.robot_command(BackendContext(sequence=_seq(), obstacle_distance=10.0, goal_active=True))
     assert rc.y_raw == 0.7 and rc.y_unit == 0.7 and rc.command == "right" and rc.safe is True
-    assert b.source == "feature/ltc-performance-improvement@a13e8e2"
+    assert b.source == "feature/ltc-performance-improvement@e86f37b"
 
 
 def test_govind_static_ltc_baseline_hot_swappable():

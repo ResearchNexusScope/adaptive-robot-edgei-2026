@@ -1,0 +1,861 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 920" width="100%" height="100%" style="background:#FFFFFF; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+
+    <defs>
+      <!-- Arrow markers -->
+      <marker id="arrow-horiz" markerWidth="10" markerHeight="10" refX="7" refY="3.5" orient="auto">
+        <polygon points="0 0, 8 3.5, 0 7" fill="#475569" />
+      </marker>
+      <marker id="arrow-down" markerWidth="10" markerHeight="10" refX="3.5" refY="7" orient="auto">
+        <polygon points="0 0, 7 0, 3.5 8" fill="#64748B" />
+      </marker>
+
+      <!-- Drop shadow for publication style -->
+      <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="110%" filterUnits="userSpaceOnUse">
+        <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08" flood-color="#0F172A" />
+      </filter>
+    </defs>
+    
+
+    <g id="paper-header">
+      <text x="800" y="32" text-anchor="middle" font-size="20" font-weight="700" fill="#0F172A" letter-spacing="-0.3">
+        Real-Time Edge Architecture: Non-YOLO Liquid Time-Constant (LTC) Network with TinyML INT8 on BeetleBot
+      </text>
+      <text x="800" y="48" text-anchor="middle" font-size="12" font-weight="500" fill="#64748B">
+        Continuous-Time Recurrent Dynamics • SHMS Hyperparameter Optimization • On-Device ROS 2 Humble Navigation Pipeline
+      </text>
+    </g>
+    
+
+        <line x1="276" y1="125" x2="294" y2="125" stroke="#475569" stroke-width="2.5" marker-end="url(#arrow-horiz)" />
+        
+
+        <line x1="533" y1="125" x2="551" y2="125" stroke="#475569" stroke-width="2.5" marker-end="url(#arrow-horiz)" />
+        
+
+        <line x1="790" y1="125" x2="808" y2="125" stroke="#475569" stroke-width="2.5" marker-end="url(#arrow-horiz)" />
+        
+
+        <line x1="1047" y1="125" x2="1065" y2="125" stroke="#475569" stroke-width="2.5" marker-end="url(#arrow-horiz)" />
+        
+
+        <line x1="1304" y1="125" x2="1322" y2="125" stroke="#475569" stroke-width="2.5" marker-end="url(#arrow-horiz)" />
+        
+
+        <g id="col-header-0">
+          <rect x="40" y="60" width="233" height="130" rx="8" fill="#EFF6FF" stroke="#3B82F6" stroke-width="2" filter="url(#card-shadow)" />
+          
+          <!-- Stage Title Banner -->
+          <rect x="40" y="60" width="233" height="28" rx="8" fill="#1E3A8A" />
+          <rect x="40" y="76" width="233" height="12" fill="#1E3A8A" />
+          <text x="156" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" letter-spacing="0.2">
+            Input Layer
+          </text>
+
+          <!-- Icon -->
+          
+            <circle cx="156" cy="124" r="18" fill="#DBEAFE" stroke="#2563EB" stroke-width="2" />
+            <circle cx="156" cy="124" r="11" fill="none" stroke="#2563EB" stroke-width="1.5" stroke-dasharray="3,2" />
+            <circle cx="156" cy="124" r="4" fill="#1D4ED8" />
+            <line x1="156" y1="124" x2="169" y2="113" stroke="#DC2626" stroke-width="2" />
+            
+
+          <!-- Subtitle / role -->
+          <text x="156" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="#1E3A8A">
+            Multi-Modal Sensory Array
+          </text>
+        </g>
+        
+
+        <line x1="156" y1="190" x2="156" y2="218" stroke="#64748B" stroke-width="2" marker-end="url(#arrow-down)" />
+        
+
+            <g id="box-0-0">
+              <rect x="40" y="220" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="40" y="220" width="233" height="26" rx="6" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1" />
+              <rect x="40" y="236" width="233" height="10" fill="#EFF6FF" />
+              <line x1="40" y1="246" x2="273" y2="246" stroke="#3B82F6" stroke-width="1" />
+              <text x="156" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="#1E3A8A">
+                Hardware Sensors
+              </text>
+            
+
+                <text x="52" y="266" font-size="10" font-weight="600" fill="#1E293B">
+                  • RPLidar A2 (360° 2D Laser)
+                </text>
+                
+
+                <text x="52" y="285" font-size="10" font-weight="500" fill="#1E293B">
+                  • MPU6050 6-DoF IMU (Acc/Gyro)
+                </text>
+                
+
+                <text x="52" y="304" font-size="10" font-weight="500" fill="#1E293B">
+                  • Ultrasonic Array (Front/L/R)
+                </text>
+                
+
+                <text x="52" y="323" font-size="10" font-weight="500" fill="#1E293B">
+                  • Dual Quadrature Encoders
+                </text>
+                
+</g>
+
+                <line x1="156" y1="420" x2="156" y2="444" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-0-1">
+              <rect x="40" y="446" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="40" y="446" width="233" height="26" rx="6" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1" />
+              <rect x="40" y="462" width="233" height="10" fill="#EFF6FF" />
+              <line x1="40" y1="472" x2="273" y2="472" stroke="#3B82F6" stroke-width="1" />
+              <text x="156" y="464" text-anchor="middle" font-size="11" font-weight="700" fill="#1E3A8A">
+                Interfaces &amp; Bus
+              </text>
+            
+
+                <text x="52" y="492" font-size="10" font-weight="600" fill="#1E293B">
+                  • USB 2.0 (LiDAR @ 10 Hz)
+                </text>
+                
+
+                <text x="52" y="511" font-size="10" font-weight="500" fill="#1E293B">
+                  • I2C Bus @ 400 kHz (IMU @ 100 Hz)
+                </text>
+                
+
+                <text x="52" y="530" font-size="10" font-weight="500" fill="#1E293B">
+                  • GPIO Pulse Capture (Encoders)
+                </text>
+                
+
+                <text x="52" y="549" font-size="10" font-weight="500" fill="#1E293B">
+                  • Direct SBC integration
+                </text>
+                
+</g>
+
+                <line x1="156" y1="646" x2="156" y2="670" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-0-2">
+              <rect x="40" y="672" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="40" y="672" width="233" height="26" rx="6" fill="#EFF6FF" stroke="#3B82F6" stroke-width="1" />
+              <rect x="40" y="688" width="233" height="10" fill="#EFF6FF" />
+              <line x1="40" y1="698" x2="273" y2="698" stroke="#3B82F6" stroke-width="1" />
+              <text x="156" y="690" text-anchor="middle" font-size="11" font-weight="700" fill="#1E3A8A">
+                ROS 2 Humble Middleware
+              </text>
+            
+
+                <text x="52" y="718" font-size="10" font-weight="600" fill="#1E293B">
+                  • /scan (LaserScan)
+                </text>
+                
+
+                <text x="52" y="737" font-size="10" font-weight="500" fill="#1E293B">
+                  • /imu/data (Imu)
+                </text>
+                
+
+                <text x="52" y="756" font-size="10" font-weight="500" fill="#1E293B">
+                  • /odom (Odometry)
+                </text>
+                
+
+                <text x="52" y="775" font-size="10" font-weight="500" fill="#1E293B">
+                  • Zero cloud telemetry
+                </text>
+                
+</g>
+
+        <g id="col-header-1">
+          <rect x="297" y="60" width="233" height="130" rx="8" fill="#F0FDFA" stroke="#14B8A6" stroke-width="2" filter="url(#card-shadow)" />
+          
+          <!-- Stage Title Banner -->
+          <rect x="297" y="60" width="233" height="28" rx="8" fill="#0F766E" />
+          <rect x="297" y="76" width="233" height="12" fill="#0F766E" />
+          <text x="413" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" letter-spacing="0.2">
+            Data Preprocessing
+          </text>
+
+          <!-- Icon -->
+          
+            <circle cx="406" cy="124" r="12" fill="#CCFBF1" stroke="#0D9488" stroke-width="2" />
+            <circle cx="406" cy="124" r="4" fill="#0F766E" />
+            <circle cx="421" cy="129" r="9" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.8" />
+            <circle cx="421" cy="129" r="3" fill="#0F766E" />
+            
+
+          <!-- Subtitle / role -->
+          <text x="413" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="#0F766E">
+            Fusion &amp; Temporal Buffer
+          </text>
+        </g>
+        
+
+        <line x1="413" y1="190" x2="413" y2="218" stroke="#64748B" stroke-width="2" marker-end="url(#arrow-down)" />
+        
+
+            <g id="box-1-0">
+              <rect x="297" y="220" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="297" y="220" width="233" height="26" rx="6" fill="#F0FDFA" stroke="#14B8A6" stroke-width="1" />
+              <rect x="297" y="236" width="233" height="10" fill="#F0FDFA" />
+              <line x1="297" y1="246" x2="530" y2="246" stroke="#14B8A6" stroke-width="1" />
+              <text x="413" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="#0F766E">
+                Spatial &amp; SLAM Fusion
+              </text>
+            
+
+                <text x="309" y="266" font-size="10" font-weight="600" fill="#1E293B">
+                  • slam_toolbox 2D mapping
+                </text>
+                
+
+                <text x="309" y="285" font-size="10" font-weight="500" fill="#1E293B">
+                  • robot_localization EKF
+                </text>
+                
+
+                <text x="309" y="304" font-size="10" font-weight="500" fill="#1E293B">
+                  • Madgwick IMU orientation
+                </text>
+                
+
+                <text x="309" y="323" font-size="10" font-weight="500" fill="#1E293B">
+                  • Global A* path extraction
+                </text>
+                
+</g>
+
+                <line x1="413" y1="420" x2="413" y2="444" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-1-1">
+              <rect x="297" y="446" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="297" y="446" width="233" height="26" rx="6" fill="#F0FDFA" stroke="#14B8A6" stroke-width="1" />
+              <rect x="297" y="462" width="233" height="10" fill="#F0FDFA" />
+              <line x1="297" y1="472" x2="530" y2="472" stroke="#14B8A6" stroke-width="1" />
+              <text x="413" y="464" text-anchor="middle" font-size="11" font-weight="700" fill="#0F766E">
+                Feature Engineering (8-D)
+              </text>
+            
+
+                <text x="309" y="492" font-size="10" font-weight="600" fill="#1E293B">
+                  • [d_min, d_left, d_right, θ_pitch,
+                </text>
+                
+
+                <text x="309" y="511" font-size="10" font-weight="500" fill="#1E293B">
+                     σ²_tilt, v_odom, Δs_slip, η_rough]
+                </text>
+                
+
+                <text x="309" y="530" font-size="10" font-weight="500" fill="#1E293B">
+                  • Min-Max normalization into
+                </text>
+                
+
+                <text x="309" y="549" font-size="10" font-weight="500" fill="#1E293B">
+                     bounded range [-1.0, +1.0]
+                </text>
+                
+</g>
+
+                <line x1="413" y1="646" x2="413" y2="670" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-1-2">
+              <rect x="297" y="672" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="297" y="672" width="233" height="26" rx="6" fill="#F0FDFA" stroke="#14B8A6" stroke-width="1" />
+              <rect x="297" y="688" width="233" height="10" fill="#F0FDFA" />
+              <line x1="297" y1="698" x2="530" y2="698" stroke="#14B8A6" stroke-width="1" />
+              <text x="413" y="690" text-anchor="middle" font-size="11" font-weight="700" fill="#0F766E">
+                Rolling Temporal Window
+              </text>
+            
+
+                <text x="309" y="718" font-size="10" font-weight="600" fill="#1E293B">
+                  • FIFO History Buffer
+                </text>
+                
+
+                <text x="309" y="737" font-size="10" font-weight="500" fill="#1E293B">
+                  • Window: 8 steps @ Δt = 0.1s
+                </text>
+                
+
+                <text x="309" y="756" font-size="10" font-weight="500" fill="#1E293B">
+                  • Input Tensor: X ∈ ℝ^(1×8×8)
+                </text>
+                
+
+                <text x="309" y="775" font-size="10" font-weight="500" fill="#1E293B">
+                  • Continuous sequence feed
+                </text>
+                
+</g>
+
+        <g id="col-header-2">
+          <rect x="554" y="60" width="233" height="130" rx="8" fill="#FFF7ED" stroke="#EA580C" stroke-width="2" filter="url(#card-shadow)" />
+          
+          <!-- Stage Title Banner -->
+          <rect x="554" y="60" width="233" height="28" rx="8" fill="#7C2D12" />
+          <rect x="554" y="76" width="233" height="12" fill="#7C2D12" />
+          <text x="670" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" letter-spacing="0.2">
+            LTC Neural Network
+          </text>
+
+          <!-- Icon -->
+          
+            <circle cx="670" cy="124" r="17" fill="#FFEDD5" stroke="#EA580C" stroke-width="2" />
+            <path d="M 660 128 C 662 112, 678 112, 680 128" fill="none" stroke="#C2410C" stroke-width="2.5" />
+            <path d="M 680 128 L 683 123 M 680 128 L 676 124" stroke="#C2410C" stroke-width="2" />
+            <text x="670" y="132" text-anchor="middle" font-size="10" font-weight="bold" fill="#7C2D12">τ</text>
+            
+
+          <!-- Subtitle / role -->
+          <text x="670" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="#7C2D12">
+            Continuous-Time Dynamics
+          </text>
+        </g>
+        
+
+        <line x1="670" y1="190" x2="670" y2="218" stroke="#64748B" stroke-width="2" marker-end="url(#arrow-down)" />
+        
+
+            <g id="box-2-0">
+              <rect x="554" y="220" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="554" y="220" width="233" height="26" rx="6" fill="#FFF7ED" stroke="#EA580C" stroke-width="1" />
+              <rect x="554" y="236" width="233" height="10" fill="#FFF7ED" />
+              <line x1="554" y1="246" x2="787" y2="246" stroke="#EA580C" stroke-width="1" />
+              <text x="670" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="#7C2D12">
+                Continuous-Time ODE
+              </text>
+            
+
+                <text x="566" y="266" font-size="10" font-weight="600" fill="#1E293B">
+                  • dh(t)/dt = -[1/τ + f(x)]·h + f·A
+                </text>
+                
+
+                <text x="566" y="285" font-size="10" font-weight="500" fill="#1E293B">
+                  • Dynamic state decay without
+                </text>
+                
+
+                <text x="566" y="304" font-size="10" font-weight="500" fill="#1E293B">
+                     rigid discretization steps
+                </text>
+                
+
+                <text x="566" y="323" font-size="10" font-weight="500" fill="#1E293B">
+                  • τ = 1.0s, adaptive response
+                </text>
+                
+</g>
+
+                <line x1="670" y1="420" x2="670" y2="444" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-2-1">
+              <rect x="554" y="446" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="554" y="446" width="233" height="26" rx="6" fill="#FFF7ED" stroke="#EA580C" stroke-width="1" />
+              <rect x="554" y="462" width="233" height="10" fill="#FFF7ED" />
+              <line x1="554" y1="472" x2="787" y2="472" stroke="#EA580C" stroke-width="1" />
+              <text x="670" y="464" text-anchor="middle" font-size="11" font-weight="700" fill="#7C2D12">
+                Stateful Step Formulation
+              </text>
+            
+
+                <text x="566" y="492" font-size="10" font-weight="600" fill="#1E293B">
+                  • decay = exp(-Δt / τ)
+                </text>
+                
+
+                <text x="566" y="511" font-size="10" font-weight="500" fill="#1E293B">
+                  • h_t = decay ⊙ h_(t-1) +
+                </text>
+                
+
+                <text x="566" y="530" font-size="10" font-weight="500" fill="#1E293B">
+                     (1-decay) ⊙ tanh(Wx_t + Uh + b)
+                </text>
+                
+
+                <text x="566" y="549" font-size="10" font-weight="500" fill="#1E293B">
+                  • Preserves long temporal context
+                </text>
+                
+</g>
+
+                <line x1="670" y1="646" x2="670" y2="670" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-2-2">
+              <rect x="554" y="672" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="554" y="672" width="233" height="26" rx="6" fill="#FFF7ED" stroke="#EA580C" stroke-width="1" />
+              <rect x="554" y="688" width="233" height="10" fill="#FFF7ED" />
+              <line x1="554" y1="698" x2="787" y2="698" stroke="#EA580C" stroke-width="1" />
+              <text x="670" y="690" text-anchor="middle" font-size="11" font-weight="700" fill="#7C2D12">
+                LTC Configuration
+              </text>
+            
+
+                <text x="566" y="718" font-size="10" font-weight="600" fill="#1E293B">
+                  • LTC units: N = 32 hidden states
+                </text>
+                
+
+                <text x="566" y="737" font-size="10" font-weight="500" fill="#1E293B">
+                  • Input features: 8 channels
+                </text>
+                
+
+                <text x="566" y="756" font-size="10" font-weight="500" fill="#1E293B">
+                  • Recurrent weights: U ∈ ℝ^(32×32)
+                </text>
+                
+
+                <text x="566" y="775" font-size="10" font-weight="500" fill="#1E293B">
+                  • Persistent memory across steps
+                </text>
+                
+</g>
+
+        <g id="col-header-3">
+          <rect x="811" y="60" width="233" height="130" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="2" filter="url(#card-shadow)" />
+          
+          <!-- Stage Title Banner -->
+          <rect x="811" y="60" width="233" height="28" rx="8" fill="#431407" />
+          <rect x="811" y="76" width="233" height="12" fill="#431407" />
+          <text x="927" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" letter-spacing="0.2">
+            Dense Projection
+          </text>
+
+          <!-- Icon -->
+          
+            <rect x="910" y="107" width="34" height="34" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="2" />
+            <circle cx="918" cy="116" r="3" fill="#B45309" />
+            <circle cx="918" cy="124" r="3" fill="#B45309" />
+            <circle cx="918" cy="132" r="3" fill="#B45309" />
+            <circle cx="936" cy="119" r="3" fill="#B45309" />
+            <circle cx="936" cy="129" r="3" fill="#B45309" />
+            <line x1="921" y1="116" x2="933" y2="119" stroke="#D97706" stroke-width="1.2" />
+            <line x1="921" y1="124" x2="933" y2="119" stroke="#D97706" stroke-width="1.2" />
+            <line x1="921" y1="124" x2="933" y2="129" stroke="#D97706" stroke-width="1.2" />
+            <line x1="921" y1="132" x2="933" y2="129" stroke="#D97706" stroke-width="1.2" />
+            
+
+          <!-- Subtitle / role -->
+          <text x="927" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="#431407">
+            SHMS-Optimized MLP
+          </text>
+        </g>
+        
+
+        <line x1="927" y1="190" x2="927" y2="218" stroke="#64748B" stroke-width="2" marker-end="url(#arrow-down)" />
+        
+
+            <g id="box-3-0">
+              <rect x="811" y="220" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="811" y="220" width="233" height="26" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="1" />
+              <rect x="811" y="236" width="233" height="10" fill="#FEF3C7" />
+              <line x1="811" y1="246" x2="1044" y2="246" stroke="#D97706" stroke-width="1" />
+              <text x="927" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="#431407">
+                Dense Layer 1
+              </text>
+            
+
+                <text x="823" y="266" font-size="10" font-weight="600" fill="#1E293B">
+                  • z₁ = ReLU(W₁·h_t + b₁)
+                </text>
+                
+
+                <text x="823" y="285" font-size="10" font-weight="500" fill="#1E293B">
+                  • Dimension: 32 → 32 units
+                </text>
+                
+
+                <text x="823" y="304" font-size="10" font-weight="500" fill="#1E293B">
+                  • Dropout: 0.10 (training)
+                </text>
+                
+
+                <text x="823" y="323" font-size="10" font-weight="500" fill="#1E293B">
+                  • Extracts non-linear hazards
+                </text>
+                
+</g>
+
+                <line x1="927" y1="420" x2="927" y2="444" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-3-1">
+              <rect x="811" y="446" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="811" y="446" width="233" height="26" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="1" />
+              <rect x="811" y="462" width="233" height="10" fill="#FEF3C7" />
+              <line x1="811" y1="472" x2="1044" y2="472" stroke="#D97706" stroke-width="1" />
+              <text x="927" y="464" text-anchor="middle" font-size="11" font-weight="700" fill="#431407">
+                Dense Layer 2 &amp; Readout
+              </text>
+            
+
+                <text x="823" y="492" font-size="10" font-weight="600" fill="#1E293B">
+                  • z₂ = ReLU(W₂·z₁ + b₂): 32 → 8
+                </text>
+                
+
+                <text x="823" y="511" font-size="10" font-weight="500" fill="#1E293B">
+                  • Output: y_pred = W₃·z₂ + b₃
+                </text>
+                
+
+                <text x="823" y="530" font-size="10" font-weight="500" fill="#1E293B">
+                  • Centered neutral bias: b₃ = 0.50
+                </text>
+                
+
+                <text x="823" y="549" font-size="10" font-weight="500" fill="#1E293B">
+                  • Stable straight nominal line
+                </text>
+                
+</g>
+
+                <line x1="927" y1="646" x2="927" y2="670" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-3-2">
+              <rect x="811" y="672" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="811" y="672" width="233" height="26" rx="6" fill="#FEF3C7" stroke="#D97706" stroke-width="1" />
+              <rect x="811" y="688" width="233" height="10" fill="#FEF3C7" />
+              <line x1="811" y1="698" x2="1044" y2="698" stroke="#D97706" stroke-width="1" />
+              <text x="927" y="690" text-anchor="middle" font-size="11" font-weight="700" fill="#431407">
+                SHMS Meta-Optimization
+              </text>
+            
+
+                <text x="823" y="718" font-size="10" font-weight="600" fill="#1E293B">
+                  • Snail Heuristic Search (SHMS)
+                </text>
+                
+
+                <text x="823" y="737" font-size="10" font-weight="500" fill="#1E293B">
+                  • Optimized lr: η = 4.31×10⁻³
+                </text>
+                
+
+                <text x="823" y="756" font-size="10" font-weight="500" fill="#1E293B">
+                  • Evaluated 31 configurations
+                </text>
+                
+
+                <text x="823" y="775" font-size="10" font-weight="700" fill="#431407">
+                  • Validation loss: MSE = 0.0102
+                </text>
+                
+</g>
+
+        <g id="col-header-4">
+          <rect x="1068" y="60" width="233" height="130" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="2" filter="url(#card-shadow)" />
+          
+          <!-- Stage Title Banner -->
+          <rect x="1068" y="60" width="233" height="28" rx="8" fill="#14532D" />
+          <rect x="1068" y="76" width="233" height="12" fill="#14532D" />
+          <text x="1184" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" letter-spacing="0.2">
+            TinyML INT8 Quant.
+          </text>
+
+          <!-- Icon -->
+          
+            <rect x="1170" y="110" width="28" height="28" rx="4" fill="#DCFCE7" stroke="#16A34A" stroke-width="2" />
+            <rect x="1176" y="116" width="16" height="16" fill="#15803D" />
+            <text x="1184" y="128" text-anchor="middle" font-size="9" font-weight="900" fill="#FFFFFF">8</text>
+            <line x1="1174" y1="108" x2="1174" y2="110" stroke="#16A34A" stroke-width="2" />
+            <line x1="1184" y1="108" x2="1184" y2="110" stroke="#16A34A" stroke-width="2" />
+            <line x1="1194" y1="108" x2="1194" y2="110" stroke="#16A34A" stroke-width="2" />
+            <line x1="1174" y1="138" x2="1174" y2="140" stroke="#16A34A" stroke-width="2" />
+            <line x1="1184" y1="138" x2="1184" y2="140" stroke="#16A34A" stroke-width="2" />
+            <line x1="1194" y1="138" x2="1194" y2="140" stroke="#16A34A" stroke-width="2" />
+            
+
+          <!-- Subtitle / role -->
+          <text x="1184" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="#14532D">
+            Post-Training Quantization
+          </text>
+        </g>
+        
+
+        <line x1="1184" y1="190" x2="1184" y2="218" stroke="#64748B" stroke-width="2" marker-end="url(#arrow-down)" />
+        
+
+            <g id="box-4-0">
+              <rect x="1068" y="220" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="1068" y="220" width="233" height="26" rx="6" fill="#F0FDF4" stroke="#16A34A" stroke-width="1" />
+              <rect x="1068" y="236" width="233" height="10" fill="#F0FDF4" />
+              <line x1="1068" y1="246" x2="1301" y2="246" stroke="#16A34A" stroke-width="1" />
+              <text x="1184" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="#14532D">
+                Quantization Scheme
+              </text>
+            
+
+                <text x="1080" y="266" font-size="10" font-weight="700" fill="#14532D">
+                  • Symmetric 8-bit Integer (INT8)
+                </text>
+                
+
+                <text x="1080" y="285" font-size="10" font-weight="500" fill="#1E293B">
+                  • q = clamp(round(y/s) + z, -128, 127)
+                </text>
+                
+
+                <text x="1080" y="304" font-size="10" font-weight="700" fill="#14532D">
+                  • Weights: INT8, Biases: INT32
+                </text>
+                
+
+                <text x="1080" y="323" font-size="10" font-weight="500" fill="#1E293B">
+                  • Minimal accuracy drop (&lt;0.4%)
+                </text>
+                
+</g>
+
+                <line x1="1184" y1="420" x2="1184" y2="444" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-4-1">
+              <rect x="1068" y="446" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="1068" y="446" width="233" height="26" rx="6" fill="#F0FDF4" stroke="#16A34A" stroke-width="1" />
+              <rect x="1068" y="462" width="233" height="10" fill="#F0FDF4" />
+              <line x1="1068" y1="472" x2="1301" y2="472" stroke="#16A34A" stroke-width="1" />
+              <text x="1184" y="464" text-anchor="middle" font-size="11" font-weight="700" fill="#14532D">
+                TFLite Edge Compilation
+              </text>
+            
+
+                <text x="1080" y="492" font-size="10" font-weight="600" fill="#1E293B">
+                  • Converted to model_int8.tflite
+                </text>
+                
+
+                <text x="1080" y="511" font-size="10" font-weight="500" fill="#1E293B">
+                  • Binary model footprint: 23.4 KB
+                </text>
+                
+
+                <text x="1080" y="530" font-size="10" font-weight="500" fill="#1E293B">
+                  • Fits entirely into L1/L2 cache
+                </text>
+                
+
+                <text x="1080" y="549" font-size="10" font-weight="500" fill="#1E293B">
+                  • Zero external runtime deps
+                </text>
+                
+</g>
+
+                <line x1="1184" y1="646" x2="1184" y2="670" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-4-2">
+              <rect x="1068" y="672" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="1068" y="672" width="233" height="26" rx="6" fill="#F0FDF4" stroke="#16A34A" stroke-width="1" />
+              <rect x="1068" y="688" width="233" height="10" fill="#F0FDF4" />
+              <line x1="1068" y1="698" x2="1301" y2="698" stroke="#16A34A" stroke-width="1" />
+              <text x="1184" y="690" text-anchor="middle" font-size="11" font-weight="700" fill="#14532D">
+                Edge Platform Budget
+              </text>
+            
+
+                <text x="1080" y="718" font-size="10" font-weight="600" fill="#1E293B">
+                  • Executed on Raspberry Pi 5
+                </text>
+                
+
+                <text x="1080" y="737" font-size="10" font-weight="500" fill="#1E293B">
+                  • ARM NEON SIMD vectorization
+                </text>
+                
+
+                <text x="1080" y="756" font-size="10" font-weight="700" fill="#14532D">
+                  • Latency: 1.82 ms / inference
+                </text>
+                
+
+                <text x="1080" y="775" font-size="10" font-weight="500" fill="#1E293B">
+                  • CPU load &lt; 5%, Power ~2.7W
+                </text>
+                
+</g>
+
+        <g id="col-header-5">
+          <rect x="1325" y="60" width="233" height="130" rx="8" fill="#FAF5FF" stroke="#7C3AED" stroke-width="2" filter="url(#card-shadow)" />
+          
+          <!-- Stage Title Banner -->
+          <rect x="1325" y="60" width="233" height="28" rx="8" fill="#4C1D95" />
+          <rect x="1325" y="76" width="233" height="12" fill="#4C1D95" />
+          <text x="1441" y="79" text-anchor="middle" font-size="13" font-weight="700" fill="#FFFFFF" letter-spacing="0.2">
+            Adaptive Actuation
+          </text>
+
+          <!-- Icon -->
+          
+            <rect x="1429" y="110" width="24" height="28" rx="4" fill="#EDE9FE" stroke="#7C3AED" stroke-width="2" />
+            <rect x="1425" y="114" width="4" height="20" rx="1" fill="#4C1D95" />
+            <rect x="1453" y="114" width="4" height="20" rx="1" fill="#4C1D95" />
+            <path d="M 1441 130 L 1441 116" stroke="#7C3AED" stroke-width="2" />
+            <polygon points="1437 117, 1445 117, 1441 112" fill="#7C3AED" />
+            
+
+          <!-- Subtitle / role -->
+          <text x="1441" y="164" text-anchor="middle" font-size="11" font-weight="600" fill="#4C1D95">
+            Dual-Mode Control Loop
+          </text>
+        </g>
+        
+
+        <line x1="1441" y1="190" x2="1441" y2="218" stroke="#64748B" stroke-width="2" marker-end="url(#arrow-down)" />
+        
+
+            <g id="box-5-0">
+              <rect x="1325" y="220" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="1325" y="220" width="233" height="26" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1" />
+              <rect x="1325" y="236" width="233" height="10" fill="#FAF5FF" />
+              <line x1="1325" y1="246" x2="1558" y2="246" stroke="#7C3AED" stroke-width="1" />
+              <text x="1441" y="238" text-anchor="middle" font-size="11" font-weight="700" fill="#4C1D95">
+                Tri-State Command Mapper
+              </text>
+            
+
+                <text x="1337" y="266" font-size="10" font-weight="600" fill="#1E293B">
+                  • y_pred &lt; 0.40  → Turn Left (-1.0)
+                </text>
+                
+
+                <text x="1337" y="285" font-size="10" font-weight="500" fill="#1E293B">
+                  • 0.40 ≤ y &lt; 0.60 → Drive Forward
+                </text>
+                
+
+                <text x="1337" y="304" font-size="10" font-weight="500" fill="#1E293B">
+                  • y_pred ≥ 0.60  → Turn Right (+1.0)
+                </text>
+                
+
+                <text x="1337" y="323" font-size="10" font-weight="500" fill="#1E293B">
+                  • Safe deadband thresholding
+                </text>
+                
+</g>
+
+                <line x1="1441" y1="420" x2="1441" y2="444" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-5-1">
+              <rect x="1325" y="446" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="1325" y="446" width="233" height="26" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1" />
+              <rect x="1325" y="462" width="233" height="10" fill="#FAF5FF" />
+              <line x1="1325" y1="472" x2="1558" y2="472" stroke="#7C3AED" stroke-width="1" />
+              <text x="1441" y="464" text-anchor="middle" font-size="11" font-weight="700" fill="#4C1D95">
+                Dynamic Hazard Regulation
+              </text>
+            
+
+                <text x="1337" y="492" font-size="10" font-weight="600" fill="#1E293B">
+                  • Speed headroom modulation:
+                </text>
+                
+
+                <text x="1337" y="511" font-size="10" font-weight="500" fill="#1E293B">
+                     v = v_ref · (1 - 0.35 · hazard)
+                </text>
+                
+
+                <text x="1337" y="530" font-size="10" font-weight="500" fill="#1E293B">
+                  • Steering chatter damping
+                </text>
+                
+
+                <text x="1337" y="549" font-size="10" font-weight="700" fill="#4C1D95">
+                  • 100% obstacle clearance
+                </text>
+                
+</g>
+
+                <line x1="1441" y1="646" x2="1441" y2="670" stroke="#94A3B8" stroke-width="1.8" marker-end="url(#arrow-down)" />
+                
+
+            <g id="box-5-2">
+              <rect x="1325" y="672" width="233" height="200" rx="6" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5" filter="url(#card-shadow)" />
+              
+              <!-- Component Title Header -->
+              <rect x="1325" y="672" width="233" height="26" rx="6" fill="#FAF5FF" stroke="#7C3AED" stroke-width="1" />
+              <rect x="1325" y="688" width="233" height="10" fill="#FAF5FF" />
+              <line x1="1325" y1="698" x2="1558" y2="698" stroke="#7C3AED" stroke-width="1" />
+              <text x="1441" y="690" text-anchor="middle" font-size="11" font-weight="700" fill="#4C1D95">
+                Dual-Mode Output (/cmd_vel)
+              </text>
+            
+
+                <text x="1337" y="718" font-size="10" font-weight="600" fill="#1E293B">
+                  • 4WD Differential Ground Drive
+                </text>
+                
+
+                <text x="1337" y="737" font-size="10" font-weight="500" fill="#1E293B">
+                  • 2-Wheel Dynamic Balancing
+                </text>
+                
+
+                <text x="1337" y="756" font-size="10" font-weight="500" fill="#1E293B">
+                     (engaged if θ_tilt &gt; 0.25 rad)
+                </text>
+                
+
+                <text x="1337" y="775" font-size="10" font-weight="500" fill="#1E293B">
+                  • Dual H-Bridge PWM Motor Control
+                </text>
+                
+</g>
+
+    <g id="paper-footer">
+      <rect x="40" y="868" width="1520" height="40" rx="6" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1" />
+      <text x="800" y="892" text-anchor="middle" font-size="11" font-weight="600" fill="#475569">
+        Fig. 1. End-to-end edge robotics architecture showing sensory acquisition, continuous-time LTC neural inference, SHMS hyperparameter search, INT8 TinyML quantization, and real-time dual-mode actuation on Raspberry Pi 5 under ROS 2 Humble.
+      </text>
+    </g>
+    
+</svg>

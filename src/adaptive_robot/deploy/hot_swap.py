@@ -13,8 +13,10 @@ no rewiring. Default registry ships:
   * `numpy`    — `NumpyLTCNet` (this repo) scalar -> `CommandMapper`.
   * `govind`   — honest alias for Govind's PUSHED work. Govind pushed MULTIPLE
                  models; `govind` alone is NOT sufficient. On
-                 `feature/ltc-performance-improvement` @ a13e8e2 (not merged
-                 here) you get: `NumpyLTCNet` + FIXED-TAU `LTCLayer`
+                 `feature/ltc-performance-improvement` @ e86f37b (MERGED on
+                 `feature/adaptive-mpc-terrain`; model changes from a13e8e2 +
+                 generated paper images e86f37b; not a claim he endorses this
+                 MPC layer) you get: `NumpyLTCNet` + FIXED-TAU `LTCLayer`
                  (`b3=0.50`, stateful; NOT genuine LTC; scalar `.predict`;
                  `govind`/`govind_numpy`), Keras `LTCLayer` + `.keras`/TFLite
                  (NOT updated on his branch; `govind_keras`), `StaticLTCBaseline`
@@ -24,7 +26,7 @@ no rewiring. Default registry ships:
                  NOT his fixed-tau layer), `cfc`, `lstm`, `gru`, `rnn`
                  (`govind_ltc_ncp`,`govind_cfc`,`govind_lstm`,`govind_gru`,
                  `govind_rnn`; need torch+ncps `.venv-research`, his branch).
-                 NOT merged; NOT hardware-validated; NOT claimed to outperform.
+                 NOT hardware-validated; NOT claimed to outperform.
   * `dwa`      — `baselines.classical.DWABaseline` (Fox/Burgard/Thrun 1997,
                  `dwa_dynamic_window`); classical, NOT trained; emits
                  (speed, steering), not a [0,1] scalar (`y_*=None`); needs
@@ -60,7 +62,7 @@ __all__ = [
 
 ScalarFn = Callable[[np.ndarray], float]
 
-GOVIND_BRANCH = "feature/ltc-performance-improvement@a13e8e2"
+GOVIND_BRANCH = "feature/ltc-performance-improvement@e86f37b"
 GOVIND_RESEARCH_MODELS = ("ltc_ncp", "cfc", "lstm", "gru", "rnn")  # models.research_models.RESEARCH_MODELS
 GOVIND_BRANCH_MODELS = GOVIND_RESEARCH_MODELS + (
     "numpy_ltc_fixed_tau", "keras_ltc", "static_ltc_no_adaptation", "tflite",
@@ -181,14 +183,14 @@ class NumpyLTCBackend:
 
 @dataclass
 class GovindLTCBackend(NumpyLTCBackend):
-    """Govind's PUSHED model, hot-swappable. NOT genuine LTC; NOT merged here.
+    """Govind's PUSHED model, hot-swappable. NOT genuine LTC. Branch merged.
 
-    Govind pushed `feature/ltc-performance-improvement` @ a13e8e2. On his branch
-    `NumpyLTCNet` keeps `.predict` (scalar) but uses a FIXED-TAU leaky tanh
-    `LTCLayer`, `b3=0.50`, and adds stateful stepping; `LTCLayer` itself is not
-    a [0,1] model. This wrapper only needs `.predict`. We do not vendor his
-    code, do not claim his branch is merged, and do not claim his models beat
-    ours/DWA. Construct with `model=<his NumpyLTCNet or compatible>`.
+    Govind pushed `feature/ltc-performance-improvement` @ e86f37b (model changes
+    a13e8e2 + paper images e86f37b). On his branch `NumpyLTCNet` keeps `.predict`
+    (scalar) but uses a FIXED-TAU leaky tanh `LTCLayer`, `b3=0.50`, and adds
+    stateful stepping; `LTCLayer` itself is not a [0,1] model. This wrapper only
+    needs `.predict`. This does not mean he endorses my MPC; not hardware; no
+    claim his models beat mine/DWA. Construct `model=<NumpyLTCNet or compatible>`.
     """
 
     name: str = "govind"
@@ -244,7 +246,7 @@ class TorchScalarBackend:
 
 @dataclass
 class GovindResearchBackend(TorchScalarBackend):
-    """Govind's Wave-7 research models, hot-swappable. NOT merged; NOT claimed best.
+    """Govind's Wave-7 research models, hot-swappable. Branch merged; NOT claimed best.
 
     On `feature/ltc-performance-improvement`, `models.research_models` exposes
     `RESEARCH_MODELS` = `ltc_ncp`, `cfc`, `lstm`, `gru`, `rnn`. `ltc_ncp` is

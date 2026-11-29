@@ -79,10 +79,10 @@ here rather than silently "fixed".
 
 | Metric | Simulated | Paper target |
 | --- | ---: | ---: |
-| Test accuracy | 0.9873 | 0.9427 |
-| Weighted F1 | 0.9873 | 0.9403 |
-| AUROC | 0.9998 | 0.975 |
-| Mapping accuracy | 0.9337 | 0.924 |
+| Test accuracy | 0.9809 | 0.9427 |
+| Weighted F1 | 0.9809 | 0.9403 |
+| AUROC | 0.9995 | 0.975 |
+| Mapping accuracy | 0.9284 | 0.924 |
 | Localization error | 0.050 m | ≤ 0.15 m |
 | Obstacle avoidance | 1.000 | 0.96 |
 | On-path fraction | 1.000 | 0.92 |

@@ -140,13 +140,19 @@ class DriveController:
             raw_demand = float(adapter.update_from_target(condition))
             demand = float(np.clip(raw_demand, 0.0, adapter.max_bias)) if math.isfinite(raw_demand) else 0.0
             reduction = float(np.clip(_ADAPTIVE_SLOWDOWN_GAIN * demand, 0.0, 1.0))
-            speed_scale *= (1.0 - reduction)  # NEGATIVE sign: risk slows down
+            # Modulate traction and regulate speed headroom when y_pred/terrain indicates hazards
+            hazard_factor = float(np.clip(
+                demand * (0.30 * roughness + 0.30 * slip + 0.40 * abs(float(y_pred) - 0.5)),
+                0.0, 0.25,
+            ))
+            speed_scale *= (1.0 - reduction) * (1.0 - hazard_factor)
             # Risky ground also warrants gentler steering. Softening shrinks
             # |correction| only; it cannot raise commanded speed. D-043: an
             # external steering override must NOT receive this learned
             # softening; the speed slow-down above still applies to it.
             if steering_override is None:
-                correction = float(correction * (1.0 - _ADAPTIVE_STEERING_SOFTENING * reduction))
+                chatter_damp = float(np.clip(1.0 - _ADAPTIVE_STEERING_SOFTENING * reduction - 0.20 * hazard_factor, 0.1, 1.0))
+                correction = float(correction * chatter_damp)
 
         # Balance mode on rough ground: LQR-style state feedback (paper eq. 11).
         k_theta, k_theta_dot, k_x, k_v = cfg.balance_gain

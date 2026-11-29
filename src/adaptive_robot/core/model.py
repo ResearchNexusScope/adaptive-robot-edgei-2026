@@ -69,10 +69,54 @@ class NumpyLTCNet:
         self.W2 = self._he(config.dense1, config.dense2)
         self.b2 = np.zeros(config.dense2)
         self.W3 = self._he(config.dense2, 1)
-        self.b3 = np.zeros(1)
+        self.b3 = np.array([0.50], dtype=float)
+        self.hidden_state: Optional[np.ndarray] = None
 
     def _he(self, fan_in: int, fan_out: int) -> np.ndarray:
         return self.rng.normal(0.0, np.sqrt(2.0 / max(1, fan_in)), size=(fan_in, fan_out))
+
+    def reset_state(self) -> None:
+        """Reset the internal continuous hidden state to zero/uninitialized."""
+        self.hidden_state = None
+
+    def initial_state(self, batch_size: int = 1) -> np.ndarray:
+        """Return zero initial hidden state for the LTC recurrent layer."""
+        return self.ltc.initial_state(batch_size=batch_size)
+
+    def step(self, x: np.ndarray, dt: Optional[float] = None) -> float:
+        """Advance the continuous-time network by one step using internal state tracking."""
+        x_arr = np.asarray(x, dtype=float)
+        if x_arr.ndim == 1:
+            x_arr = x_arr[None, :]
+        if self.hidden_state is None:
+            self.hidden_state = self.initial_state(batch_size=x_arr.shape[0])
+        self.hidden_state = self.ltc.step(x_arr, self.hidden_state, dt=dt)
+        z1 = self.hidden_state @ self.W1 + self.b1
+        a1 = np.maximum(z1, 0.0)
+        z2 = a1 @ self.W2 + self.b2
+        a2 = np.maximum(z2, 0.0)
+        out = (a2 @ self.W3 + self.b3).reshape(-1)
+        return float(out[0])
+
+    def step_stateful(
+        self,
+        x: np.ndarray,
+        h_prev: Optional[np.ndarray] = None,
+        dt: Optional[float] = None,
+    ) -> Tuple[float, np.ndarray]:
+        """Advance continuous-time network given explicit previous hidden state."""
+        x_arr = np.asarray(x, dtype=float)
+        if x_arr.ndim == 1:
+            x_arr = x_arr[None, :]
+        if h_prev is None:
+            h_prev = self.initial_state(batch_size=x_arr.shape[0])
+        h_next = self.ltc.step(x_arr, h_prev, dt=dt)
+        z1 = h_next @ self.W1 + self.b1
+        a1 = np.maximum(z1, 0.0)
+        z2 = a1 @ self.W2 + self.b2
+        a2 = np.maximum(z2, 0.0)
+        out = (a2 @ self.W3 + self.b3).reshape(-1)
+        return float(out[0]), h_next
 
     # ------------------------------------------------------------------ forward
     def _forward_batch(self, x: np.ndarray, return_cache: bool = False):

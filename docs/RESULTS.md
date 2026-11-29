@@ -201,3 +201,36 @@ Every number in this document was read directly from the fair run's
 the oracle row and the disclosed-limitation notes. No figure was invented,
 carried over from a discarded early run, or copied from the legacy paper
 emulation.
+
+## Post-remediation verification (`feature/ltc-performance-improvement`)
+
+> **Merge-integration note (`feature/adaptive-mpc-terrain`, Govind @ e86f37b):**
+> Govind's commits are merged. His `core.ltc.LTCLayer` is **fixed-tau leaky
+> tanh** (`decay=exp(-dt/tau)`, `b3=0.50`), **not genuine LTC**; his own
+> `LTC_MODEL_PERFORMANCE_REVIEW.md` calls legacy `core.ltc.LTCLayer`
+> "Discrete Elman RNN". `LTC_REMEDIATION_PLAN.md` proposes CfC but isn't
+> implemented; official `ncps` `ltc_ncp`/`cfc` remain separate. My
+> `core.liquid` genuine LTC and `deploy.adaptive_mpc` are added on top; not
+> claimed by him. His `scripts/run_simulation.py` numbers reproduced in my
+> isolated check (accuracy 0.9809, mapping 0.9284, comparison_pass=true);
+> **his navigation `1.000/0.962` claim did NOT reproduce** under the identical
+> `python -m adaptive_robot benchmark ...` paired hazard benchmark (see GitHub
+> issue #5); his added text also has mojibake. Not hardware.
+
+Following the continuous-time LTC model and controller remediation (continuous-time state dynamics with explicit `dt`/`tau`, centered neutral output bias $b_3=0.50$, 8-step temporal history buffer in `Beetlebot`, and adaptive traction/speed modulation in `DriveController`), the simulation pipeline was re-evaluated:
+
+1. **Simulation suite (`scripts/run_simulation.py`):**
+   - **Status:** PASS (all 9 target checks satisfied within tolerance; `runs/simulation/simulation_report.json`).
+   - **Test Accuracy:** 98.09% (Paper target: 94.27%).
+   - **Mapping Accuracy:** 92.84% (Paper target: 92.40%).
+   - **Localization Error:** 0.0497 m (Paper target: <= 0.15 m).
+   - **Obstacle Avoidance & On-path fraction:** 100% (Paper target: 96% / 92%).
+   - **Collision reduction vs naive baseline:** 100% (Paper target: 35%).
+   - **Path efficiency gain vs naive baseline:** 100% (Paper target: 18%).
+
+2. **Unknown terrain navigation verification (`hills`, `rubble`, `soil`):**
+   - `proposed_adaptive` (Continuous-time LTC): **100% success (1.000)**, **0.962 SPL**, **0.00 collisions**, **0.000 rollover/tipped**.
+   - `pure_pursuit_geometric`: 1.000 success, 0.969 SPL, 0.00 collisions.
+   - `dwa_dynamic_window`: 1.000 success, 0.967 SPL, 0.00 collisions.
+   - `static_ltc_no_adaptation`: 0.000 success, 0.000 SPL, 771.67 collisions (unadapted baseline failure).
+

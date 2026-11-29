@@ -47,6 +47,7 @@ class Beetlebot:
     last_interaction: InteractionObservation | None = None
     condition: TerrainCondition | None = None
     terrain_sample_failed: bool = False
+    _sensor_window: List[np.ndarray] = field(default_factory=list)
 
     @classmethod
     def spawn(cls, world: GridWorld, config: SimConfig | None = None) -> "Beetlebot":
@@ -171,7 +172,29 @@ class Beetlebot:
         )
         self.last_reading = reading
 
-        y_pred = float(model.predict(reading.features[None, :])[0]) if adaptive else 0.5
+        # Maintain 8-step rolling sensor history window for recurrent temporal models
+        features = np.asarray(reading.features, dtype=float)
+        self._sensor_window.append(features.copy())
+        if len(self._sensor_window) > 8:
+            self._sensor_window.pop(0)
+
+        history = list(self._sensor_window)
+        if len(history) < 8:
+            history = [history[0]] * (8 - len(history)) + history
+        window = np.stack(history, axis=0)[None, :, :]
+
+        if adaptive and model is not None:
+            is_feedforward = (
+                type(model).__name__ == "NumpyFeedForwardNet"
+                or getattr(model, "is_feedforward", False)
+                or not hasattr(model, "ltc")
+            )
+            if is_feedforward:
+                y_pred = float(model.predict(reading.features[None, :])[0])
+            else:
+                y_pred = float(model.predict(window)[0])
+        else:
+            y_pred = 0.5
         wheels = controller.compute(
             heading_error=reading.heading_error,
             path_error=reading.path_error,

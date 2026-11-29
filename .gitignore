@@ -15,6 +15,7 @@ runs/
 *.tflite
 *.keras
 *.h5
+*.zip
 
 # Plots and logs
 *.png
