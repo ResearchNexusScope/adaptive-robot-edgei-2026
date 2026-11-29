@@ -48,6 +48,7 @@ from ..baselines.classical import DWABaseline
 from ..core.model import NumpyLTCNet
 from .command_mapper import CommandMapper
 from .liquid_command_adapter import LiquidCommandAdapter, RobotCommand
+from .adaptive_mpc import AdaptiveMPCBackend
 
 __all__ = [
     "BackendContext", "RobotBackend", "BackendRegistry", "default_registry",
@@ -407,6 +408,8 @@ def default_registry() -> BackendRegistry:
     reg.register("numpy", NumpyLTCBackend)
     reg.register("dwa", DWABackend)
     reg.register("callable", CallableBackend)
+    reg.register("mpc", AdaptiveMPCBackend)             # slip-aware adaptive MPC
+    reg.register("adaptive_mpc", AdaptiveMPCBackend)
 
     # Govind pushed MULTIPLE models; `govind` alone is not sufficient.
     reg.register("govind", GovindLTCBackend)                 # alias: his NumpyLTCNet `.predict`
