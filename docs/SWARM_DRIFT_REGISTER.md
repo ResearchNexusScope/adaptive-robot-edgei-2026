@@ -243,6 +243,22 @@ cluster. The legacy paper-target simulation remains bit-identical throughout (9/
 every gate run).
 | D-040 | Experiment configs, figures, ablation tables, docs | PENDING |
 
+## Wave SIM-ROS2: ROS 2-shaped LTC simulation (2026-12-05, IN PROGRESS)
+
+| D-ID | Scope | Files owned by echo | Expectation | Status |
+|---|---|---|---|---|
+| D-SIM-001 | Fix sim harness untrained/safety semantics | `src/adaptive_robot/sim/ros2_sim.py` ONLY | Add explicit `sim_allow_untrained` option; in sim only, an untrained LTC must still drive so its controller can be compared; `safe` remains a hardware gate and is reported, not silently obeyed as zero motion. No oracle leak, same window contract. No fabricated result. | GATED (Critic PASS-WITH-NOTES, no blocker; `gate_dsim_final` 333 passed/1 skipped) |
+| D-SIM-002 | Pull verified VEEROBOT facts | `docs/VEEROBOT_SIM_FACTS.md` ONLY | From `D:\VEEEE\VEEROBOT-DOCS\02-components\*.md`, record code-proven topics/types only (`/cmd_vel_joy`, `/cmd_vel_nav`, `/cmd_vel`, `/wheel_ticks`, `/wheel_rpm`, `/wheel/odom`, `/imu/data_raw`, `/battery_voltage`, `/lyra/armed`); mark inferred `/scan`, `/odom`, `/camera/image_raw`, `/imu/data`, `/odometry/filtered` honestly. No invented fields, no hardware claim. | GATED (mother YAML check closed provenance; Critic PASS-WITH-NOTES) |
+| D-SIM-003 | Harness tests | `tests/test_ros2_sim.py` ONLY | Tests for RollingWindow, topic contract, make_backend, one deterministic episode run, untrained semantics + honesty fields. No stubs, no real-robot claim. | GATED (Critic PASS-WITH-NOTES; one optional MINOR: allowed-motion assertion partly tautological, not blocking) |
+| D-SIM-004 | ROS 2 sim bridge package | `ros2/lyra_sim_bridge/**` ONLY | Separate package `lyra_sim_bridge`: subscribe `/cmd_vel_nav` (Twist), publish `/odom`, `/wheel_rpm`, `/imu/data_raw`, `/scan`, `/battery_voltage`, `/lyra/armed`; skid-steer 4-wheel contract `[FL,RL,FR,RR]`, `track_width=.377`, `wheel_radius=.065`, `max_wheel_speed=15.7`; no Gazebo/hardware claim; no edits to lyra packages. | AUTHORISED (not yet dispatched) |
+
+Wave status: D-SIM-001/002/003 GATED after `gate_dsim_final` (333 passed, 1 skipped;
+`comparison_pass=true`; 9/9 paper checks) and Critic PASS-WITH-NOTES with no BLOCKER/MAJOR.
+Optional follow-up: strengthen allowed-motion assertion in `tests/test_ros2_sim.py:237-239`.
+
+Mother-owned: `scripts/run_ros2_sim.py`, register, board, gates, commits.
+Source data for facts: `D:\VEEEE\VEEROBOT-DOCS` (read-only). Do NOT copy the whole folder.
+
 ## Gate rules
 
 1. Echo reports D complete → mother runs `powershell -File tools/verify_central.ps1 -LogName gate_<d>` (serial).

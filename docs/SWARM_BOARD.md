@@ -213,6 +213,21 @@ tied (ref 0.815/0.764, LSTM 0.815/0.763, all torch models ~0.778/0.73). Paired S
 and statistically detectable but NOT practically meaningful. Final `gate_d072e`: 243 tests GREEN;
 `.venv-research` 15 tests GREEN. D-074 writing `docs/MODEL_BENCHMARK.md`.
 
+**[70 | 2026-12-05] GATE → D-SIM-001/002/003 — mother (GATED)**
+`gate_dsim_final` GREEN: pytest 333 passed/1 skipped, simulate comparison_pass=true, verify 9/9 PASS.
+Critic PASS-WITH-NOTES, no BLOCKER/MAJOR. D-SIM-001 sim-only untrained override; D-SIM-002
+VEEROBOT fact ledger with verified YAML provenance; D-SIM-003 harness tests. One optional MINOR
+(partly tautological allowed-motion assertion) recorded, not blocking. D-SIM-004 (ROS2 sim bridge)
+authorised. Mother commits the verified cluster now.
+
+**[69 | 2026-12-05] DISPATCH → ROS2-shaped LTC sim — mother (wave SIM-ROS2)**
+User asked to use @swarm and pull data from `D:\VEEEE`. Mother read-only pulled code-grounded facts from
+`D:\VEEEE\VEEROBOT-DOCS\02-components\{control-safety,localization-sensors,mapping-navigation}.md`
+and `DRIFT_REGISTER.md`. Registered D-SIM-001 (sim untrained/safety semantics), D-SIM-002
+(verified VEEROBOT facts doc), D-SIM-003 (harness tests); D-SIM-004 (ROS2 sim bridge) NOT authorised
+yet. Three echoes dispatched on `opencode/hy4-flash-free`, each owning disjoint files. Mother owns
+`scripts/run_ros2_sim.py`, register, board, gate, commits. No gate run yet; no commit of these Ds.
+
 **[68 | 2026-11-28] REVIEW → external branch — mother (feature/ltc-performance-improvement @ a13e8e2)**
 Fetched and analysed in an isolated worktree. Verified: 243 tests PASS with gitignored data present;
 new BPTT gradients match finite differences; simulation accuracy 0.9809/mapping 0.9284 reproduce
