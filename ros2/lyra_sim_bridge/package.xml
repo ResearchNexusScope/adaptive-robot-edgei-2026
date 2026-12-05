@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>lyra_sim_bridge</name>
+  <version>0.1.0</version>
+  <description>Synthetic ROS 2 Jazzy four-wheel skid-steer simulator publishing Lyra-shaped telemetry topics. No Gazebo, no real robot, no hardware actuation; never publishes /cmd_vel; does not arm/disarm hardware.</description>
+  <maintainer email="noreply@example.invalid">adaptive-robot</maintainer>
+  <license>MIT</license>
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

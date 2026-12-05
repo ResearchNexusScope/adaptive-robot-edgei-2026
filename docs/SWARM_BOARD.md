@@ -213,6 +213,15 @@ tied (ref 0.815/0.764, LSTM 0.815/0.763, all torch models ~0.778/0.73). Paired S
 and statistically detectable but NOT practically meaningful. Final `gate_d072e`: 243 tests GREEN;
 `.venv-research` 15 tests GREEN. D-074 writing `docs/MODEL_BENCHMARK.md`.
 
+**[71 | 2026-12-05] GATE → D-SIM-004 — mother (GATED)**
+Separate `ros2/lyra_sim_bridge` package built by one echo: `/cmd_vel_nav` -> simulated 4-wheel
+skid-steer plant -> `/odom`, `/wheel_rpm`, `/imu/data_raw`, `/scan`, `/battery_voltage`, `/lyra/armed`;
+no `/cmd_vel`, no lyra_ws edits, no hardware. First Critic PASS-WITH-NOTES had 2 MAJOR
+(unsupported composition claim, completion claim not empirically verified); worker fixed with
+honest standalone-only/runtime-unverified wording, launch deps, slip bookkeeping, and 19-22 real
+pytest helper tests. `gate_dsim004_final`: 355 passed/1 skipped, 9/9 paper checks, Critic PASS.
+WAVE SIM-ROS2 COMPLETE; mother commits now.
+
 **[70 | 2026-12-05] GATE → D-SIM-001/002/003 — mother (GATED)**
 `gate_dsim_final` GREEN: pytest 333 passed/1 skipped, simulate comparison_pass=true, verify 9/9 PASS.
 Critic PASS-WITH-NOTES, no BLOCKER/MAJOR. D-SIM-001 sim-only untrained override; D-SIM-002

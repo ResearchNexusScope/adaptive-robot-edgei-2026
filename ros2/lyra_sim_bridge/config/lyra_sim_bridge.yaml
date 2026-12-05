@@ -1,0 +1,48 @@
+lyra_sim_bridge:
+  ros__parameters:
+    # Topic names mirror the Lyra ledger; this node NEVER publishes /cmd_vel.
+    cmd_vel_topic: "/cmd_vel_nav"
+    odom_topic: "/odom"
+    imu_topic: "/imu/data_raw"
+    wheel_rpm_topic: "/wheel_rpm"
+    scan_topic: "/scan"
+    battery_topic: "/battery_voltage"
+    armed_topic: "/lyra/armed"
+
+    rate_hz: 20.0
+    cmd_vel_timeout_s: 0.5
+
+    # Lyra geometry from docs/VEEROBOT_SIM_FACTS.md (CODE-PROVEN via mother check).
+    track_width: 0.377
+    wheel_radius: 0.065
+    max_wheel_speed: 15.7
+
+    # Synthetic terrain: effective velocity = traction * plant velocity,
+    # traction = clamp(terrain_traction * (1 - wheel_slip * terrain_roughness),
+    #                  min_traction, 1.0).
+    terrain_traction: 1.0
+    terrain_roughness: 0.0
+    wheel_slip: 0.0
+    min_traction: 0.1
+
+    # Rectangle arena and a few circular obstacles for the simulated /scan.
+    arena_x_min: -5.0
+    arena_x_max: 5.0
+    arena_y_min: -5.0
+    arena_y_max: 5.0
+    obstacles: [2.0, 0.0, 0.4, -1.5, 2.0, 0.5, 0.5, -2.5, 0.3]
+
+    scan_angle_min: -3.141592653589793
+    scan_angle_max: 3.141592653589793
+    scan_angle_increment: 0.017453292519943295
+    scan_range_min: 0.05
+    scan_range_max: 10.0
+
+    odom_frame_id: "odom"
+    base_frame_id: "base_footprint"
+    imu_frame_id: "imu_link"
+    laser_frame_id: "laser"
+
+    # Synthetic telemetry values only; no hardware state is read or written.
+    battery_voltage: 12.0
+    sim_armed: true
